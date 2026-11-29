@@ -27,6 +27,8 @@ class BaselineConfig(BaseModel):
     tokenizer_repo: str | None = None
     max_tokens_override: int | None = None
     output_dir: Path = Path("results/baseline")
+    enable_profiling: bool = True
+    profiling_interval_seconds: float = 0.5
 
 
 def load_baseline_config(path: Path) -> BaselineConfig:

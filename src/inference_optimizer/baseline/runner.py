@@ -30,12 +30,22 @@ from inference_optimizer.backends import (
 from inference_optimizer.backends.base import InferenceBackend
 from inference_optimizer.baseline.config import BaselineConfig
 from inference_optimizer.baseline.metadata import collect_run_metadata
-from inference_optimizer.baseline.models import BaselineReport, RepeatResult
+from inference_optimizer.baseline.models import (
+    BaselineReport,
+    RepeatResult,
+    ResourceProfileArtifacts,
+)
 from inference_optimizer.baseline.resources import sample_memory
 from inference_optimizer.benchmark import HFTokenizerCounter, TokenCounter, summarize
 from inference_optimizer.benchmark.models import RequestObservation
 from inference_optimizer.exceptions import InferenceOptimizerError
 from inference_optimizer.logging import get_logger
+from inference_optimizer.profiler import (
+    BackgroundProfiler,
+    ProfilerReport,
+    write_csv,
+    write_parquet,
+)
 from inference_optimizer.workload import load_dataset, sample_records
 
 logger = get_logger(__name__)
@@ -181,6 +191,34 @@ def _write_summary_csv(path: Path, repeats: list[RepeatResult]) -> None:
             )
 
 
+def _persist_resource_profile(
+    profiler_report: ProfilerReport, output_dir: Path, timestamp: str
+) -> ResourceProfileArtifacts:
+    csv_path = write_csv(
+        profiler_report, output_dir / f"baseline_{timestamp}_resource_samples.csv"
+    )
+    parquet_path = write_parquet(
+        profiler_report, output_dir / f"baseline_{timestamp}_resource_samples.parquet"
+    )
+
+    plot_path: Path | None = None
+    try:
+        from inference_optimizer.profiler.plot import build_resource_plot
+
+        plot_path = build_resource_plot(
+            profiler_report, output_dir / f"baseline_{timestamp}_resource_profile.html"
+        )
+    except ImportError:
+        logger.info("resource_profile_plot_skipped_plotly_not_installed")
+
+    return ResourceProfileArtifacts(
+        csv_path=str(csv_path),
+        parquet_path=str(parquet_path) if parquet_path else None,
+        plot_path=str(plot_path) if plot_path else None,
+        overhead=profiler_report.overhead,
+    )
+
+
 async def run_baseline(
     config: BaselineConfig,
     repo_root: Path | None = None,
@@ -231,6 +269,17 @@ async def run_baseline(
             unavailable_reason=str(exc),
         )
 
+    output_dir = config.output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+    profiler: BackgroundProfiler | None = None
+    if config.enable_profiling:
+        profiler = BackgroundProfiler(
+            run_id=run_metadata.run_id, interval_seconds=config.profiling_interval_seconds
+        )
+        profiler.start()
+
     try:
         for warmup_index in range(config.warmup_count):
             if not prompts:
@@ -240,9 +289,6 @@ async def run_baseline(
                 backend, resolved_token_counter, warmup_index, True, warmup_prompt, **params
             )
 
-        output_dir = config.output_dir
-        output_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         jsonl_path = output_dir / f"baseline_{timestamp}_observations.jsonl"
 
         repeat_results: list[RepeatResult] = []
@@ -274,12 +320,19 @@ async def run_baseline(
                 )
             )
 
+        resource_profile = None
+        if profiler is not None:
+            profiler_report = profiler.stop()
+            profiler = None
+            resource_profile = _persist_resource_profile(profiler_report, output_dir, timestamp)
+
         report = BaselineReport(
             run_metadata=run_metadata,
             config=config_snapshot,
             workload_record_ids=[record.id for record in sampled],
             repeats=repeat_results,
             status="completed",
+            resource_profile=resource_profile,
         )
 
         json_path = output_dir / f"baseline_{timestamp}_report.json"
@@ -289,4 +342,8 @@ async def run_baseline(
 
         return report
     finally:
+        if profiler is not None:
+            # Only reached if an exception skipped the normal stop() above --
+            # still release the thread, but the partial report is discarded.
+            profiler.stop()
         await backend.stop()

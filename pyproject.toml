@@ -61,6 +61,13 @@ report = [
     "matplotlib>=3.8,<4.0",
 ]
 
+# Day 8 resource profiler: Plotly time-series visualization + optional Parquet
+# storage (CSV always works with stdlib alone, no extra needed for that part).
+profiling = [
+    "plotly>=5.22,<6.0",
+    "pyarrow>=14.0,<19.0",
+]
+
 dev = [
     "pytest>=8.2,<9.0",
     "pytest-cov>=5.0,<6.0",
@@ -72,6 +79,10 @@ dev = [
     # fastapi itself (not uvicorn/llama-cpp-python) so the API test suite runs without
     # the `serving` extra -- TestClient only needs fastapi + httpx (already a core dep).
     "fastapi>=0.100,<1.0",
+    # plotly/pyarrow duplicated from the `profiling` extra so the Day 8 profiler's
+    # plot/Parquet tests run without a separate install, same reasoning as fastapi above.
+    "plotly>=5.22,<6.0",
+    "pyarrow>=14.0,<19.0",
 ]
 
 dashboard = [

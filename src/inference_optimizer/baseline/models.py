@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from inference_optimizer.backends.models import BackendConfig, ModelConfig
 from inference_optimizer.benchmark.models import BenchmarkSummary
 from inference_optimizer.hardware.models import HardwareReport
+from inference_optimizer.profiler.models import OverheadSummary
 
 
 class SoftwareVersions(BaseModel):
@@ -50,6 +51,17 @@ class RepeatResult(BaseModel):
     summary: BenchmarkSummary
 
 
+class ResourceProfileArtifacts(BaseModel):
+    """Points to the Day 8 background-profiler output for this run (CSV
+    always written; Parquet/plot paths None when their optional dependency
+    isn't installed -- see profiler/storage.py and profiler/plot.py)."""
+
+    csv_path: str
+    parquet_path: str | None
+    plot_path: str | None
+    overhead: OverheadSummary
+
+
 class BaselineReport(BaseModel):
     run_metadata: RunMetadata
     config: dict[str, object]
@@ -57,3 +69,4 @@ class BaselineReport(BaseModel):
     repeats: list[RepeatResult]
     status: Literal["completed", "unavailable"]
     unavailable_reason: str | None = None
+    resource_profile: ResourceProfileArtifacts | None = None

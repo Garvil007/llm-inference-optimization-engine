@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 7)
+## Current architecture (Day 8)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -64,4 +64,12 @@ validates stored aggregates against raw observations, computes
 repeat-to-repeat variability, flags incomplete/failed/non-comparable runs,
 and renders Markdown + HTML with distribution plots — see docs/reporting.md
 and docs/week1_report.md (the Week 1 technical report, generated from the
-real Day 6 run at `reports/week1/`).
+real Day 6 run at `reports/week1/`). Day 8 adds a background resource
+profiler (`profiler/`, needs the `profiling` extra for plotly/pyarrow) wired
+automatically into every `baseline` run: configurable-interval CPU/RAM/
+process/GPU sampling on a daemon thread (never blocks inference requests),
+CSV/Parquet persistence, a Plotly time-series HTML plot, and an overhead
+summary, all tied to that run's `run_id` via `BaselineReport.resource_profile`.
+GPU metrics are device-wide; process metrics are the orchestrator's own
+process, not the llama.cpp subprocess it spawns -- see docs/profiling.md's
+measurement limitations before trusting a process-level number.

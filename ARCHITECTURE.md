@@ -436,9 +436,58 @@ in the module docstring — the only place in this codebase a plot is ever
 drawn from invented numbers, and it's never confused with a real
 measurement in any generated report.
 
+## Module map (Day 8 additions)
+
+`src/inference_optimizer/profiler/`:
+- `models.py` — `ResourceSample` (one tick: monotonic + wall timestamps,
+  process-specific fields, device-wide GPU fields kept separate),
+  `OverheadSummary`, `ProfilerReport`.
+- `sampler.py` — `sample_resources`/`prime_cpu_percent`: psutil + pynvml, one
+  independent try/except per metric.
+- `background.py` — `BackgroundProfiler`: daemon-thread sampling loop,
+  `start()`/`stop()`, `_summarize_overhead`.
+- `storage.py` — `write_csv` (stdlib, always available) / `write_parquet`
+  (pyarrow, optional, returns `None` gracefully).
+- `plot.py` — `build_resource_plot`: Plotly HTML, GPU traces only when
+  present in the data.
+- Integration point: `baseline/runner.py` starts/stops a `BackgroundProfiler`
+  around the warmup+repeats loop and persists its artifacts via
+  `_persist_resource_profile`, recorded on the new
+  `BaselineReport.resource_profile: ResourceProfileArtifacts | None` field.
+
+## Key decisions (Day 8)
+
+**Every resource metric degrades independently.** A missing GPU, a missing
+pynvml install, or one unsupported metric (e.g. power on a GPU that doesn't
+expose it) never blanks out the other metrics in the same sample — each
+field has its own try/except, mirroring the existing
+`hardware/detector.py`/`baseline/resources.py` degrade-to-None pattern.
+
+**GPU metrics are device-wide, process-specific metrics are process-wide —
+and that process is the orchestrator, not the inference engine.** For the
+llama.cpp backend specifically, `process_cpu_percent`/`process_rss_mb`
+measure this CLI's own Python process, since `llama_cpp_backend.py` runs the
+actual model server as a separate OS subprocess. This was discovered by
+actually running the profiler against a real baseline (see PROGRESS.md Day
+8), not assumed in advance, and is documented as an open limitation rather
+than silently producing numbers that look like model-level metrics but
+aren't.
+
+**Overhead is the profiler's own cost, not an inference-slowdown
+measurement.** `OverheadSummary` reports how long each sample took to
+collect relative to the configured interval — a real, direct measurement —
+rather than comparing a profiled run's latency against an unprofiled one,
+which would require a second run this project doesn't fabricate.
+
+**Background sampling never blocks inference.** `BackgroundProfiler.start()`
+returns as soon as the daemon thread is launched; all sampling (including
+pynvml's potentially slow first init) happens off the caller's thread. The
+baseline runner's `await backend.generate_stream(...)` calls are unaffected.
+
 ## Not yet built
 
-Profiling, quantization experiments, evaluation harness, dashboard,
-Docker/CI, concurrent/load benchmarking, config recommendation, and wiring
-the workload dataset into the Day 4 benchmark CLI (which still takes a
-single repeated prompt) — scoped to later days per the 28-day plan.
+Quantization experiments, evaluation harness, dashboard, Docker/CI,
+concurrent/load benchmarking, config recommendation, process-level profiling
+of the llama.cpp subprocess itself (vs. the orchestrator), and wiring the
+workload dataset into the Day 4 benchmark CLI (which still takes a single
+repeated prompt) — scoped to later days per the 28-day plan.

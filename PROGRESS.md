@@ -648,4 +648,81 @@ constraints file) is worth the complexity.
   run document the open question rather than resolving it.
 - vLLM remains entirely unexercised end-to-end (no Linux+CUDA host); no
   concurrency > 1 has been measured anywhere yet; no quantization/batching
+  comparison exists yet (all explicitly Week 2+ scope).
+
+## Day 8 — Hardware-level resource profiling
+
+**Built:**
+- `src/inference_optimizer/profiler/{models,sampler,background,storage,plot}.py`
+  — background CPU/RAM/process/GPU sampling at a configurable interval
+  (`BackgroundProfiler`, daemon thread, `time.monotonic()` timestamps),
+  CSV (stdlib)/Parquet (pyarrow) persistence, and a Plotly HTML
+  visualization. See docs/profiling.md.
+- Wired into `baseline/runner.py`: `BaselineConfig.enable_profiling`
+  (default `True`) / `.profiling_interval_seconds` (default `0.5`); the
+  profiler starts after the backend's health check and stops after the
+  last repeat, writing `baseline_<timestamp>_resource_samples.{csv,parquet}`
+  and `_resource_profile.html`, recorded on `BaselineReport.resource_profile`
+  tied to the same `run_metadata.run_id`.
+- New `pyproject.toml` `profiling` extra (plotly, pyarrow), duplicated into
+  `dev` so the test suite exercises the real plot/Parquet code paths.
+
+**Design decisions:**
+- Every resource metric degrades to `None` independently on read failure or
+  missing hardware (no GPU, no pynvml, a single unsupported metric like
+  power) — never a fabricated 0 or a whole-sample failure from one missing
+  field.
+- GPU metrics are explicitly device-wide, never process-attributed (same
+  caveat as Day 6's pynvml memory note) — `ResourceSample`'s docstring and
+  docs/profiling.md both call this out.
+- Overhead measurement is the profiler's own per-sample collection cost
+  (`sample_duration_ms` → `OverheadSummary`), not a profiled-vs-unprofiled
+  inference-latency comparison — that would need a second run this project
+  doesn't fabricate.
+- Background sampling runs on a daemon thread with `start()` returning
+  immediately — never blocks the asyncio event loop driving inference
+  requests; verified in `test_profiler_background.py` with a stubbed slow
+  sampler.
+- Plots omit GPU traces entirely (not a flat zero line) when no GPU was
+  detected in the samples, and `write_parquet` returns `None`/logs rather
+  than raising when pyarrow isn't installed.
+
+**Real end-to-end verification (measured, this session):** ran
+`python -m inference_optimizer baseline --config configs/baseline.yaml`
+with the profiler live against the real llama.cpp/Qwen2.5-0.5B-Instruct
+backend (run_id `e97d386c-24bd-4d9b-a444-ea8ff5450cf9`). Produced 182 real
+samples over ~91s at the default 0.5s interval; overhead mean 33.8ms/sample
+(6.75% of the interval), max 376.8ms (first sample, pynvml init cost).
+**Confirmed limitation found by actually running it:** `backends/
+llama_cpp_backend.py` runs `llama_cpp.server` as a separate subprocess, so
+the profiler's `process_cpu_percent`/`process_rss_mb` measure this CLI's own
+orchestrator process, not the inference engine — no process-level
+bottleneck claim about the model itself can be made from those fields for
+this backend; only system-wide CPU/RAM and device-wide GPU fields reflect
+activity outside the orchestrator. Documented in docs/profiling.md as
+limitation #1, not glossed over. GPU utilization/memory were real and
+nonzero throughout despite this being a CPU-only backend — confirms the
+device-wide-not-process-attributed caveat with real data, not assumption.
+
+**Test/CLI results (measured, this session):**
+- New tests: `test_profiler_sampler.py` (7, mocked psutil/pynvml success,
+  failure, and partial-failure-per-metric paths), `test_profiler_background.py`
+  (6, non-blocking start, monotonic ordering, overhead summary, misuse
+  guards), `test_profiler_storage.py` (3, CSV round-trip + both Parquet
+  paths), `test_profiler_plot.py` (3, real HTML output, GPU-trace
+  inclusion/omission, minimum-sample skip). 19/19 new tests passed.
+- `pytest` (full suite): 160 passed, 1 skipped, same 3 pre-existing
+  `test_hardware_detector.py` failures as every prior day (unrelated,
+  untouched).
+- `ruff check src tests`: all checks passed.
+- `mypy src`: no issues found (61 source files).
+
+**Unresolved / deferred:**
+- Process-specific metrics don't reach inside the llama.cpp subprocess (see
+  limitation above) — Week 2 profiling work should attach to that
+  subprocess's own PID if per-process inference-engine CPU/RAM is needed.
+- No optimizations attempted or implemented this day, per the brief.
+- Benchmark client (`benchmark/client.py`, the Day 4 HTTP-based measurement
+  path) was not wired to the profiler — only the Day 6 baseline runner was,
+  to keep this day's scope to one clear integration point.
   comparison exists — all explicitly Week 2+ scope.

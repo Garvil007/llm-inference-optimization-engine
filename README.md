@@ -7,7 +7,7 @@ latency while tracking output quality.
 
 ## Status
 
-Day 7 of 28: project scaffold, hardware detection, typed config, structured
+Day 8 of 28: project scaffold, hardware detection, typed config, structured
 logging, a working llama.cpp inference backend (Qwen2.5-0.5B-Instruct) and a
 hardware-gated vLLM backend scaffold, a production-style FastAPI service
 (`/health`, `/models`, `/generate`, `/generate/stream`, `/metrics`) wrapping
@@ -17,10 +17,13 @@ a reproducible workload dataset generator (5 categories x 3 length tiers,
 tokenizer-aware, seeded sampling -- see [docs/workload.md](docs/workload.md)),
 a config-driven baseline benchmark runner that drives the backend
 directly end-to-end (readiness check, warmup, fixed workload, repeated runs,
-full provenance) -- see [docs/baseline.md](docs/baseline.md)), and a report
+full provenance) -- see [docs/baseline.md](docs/baseline.md)), a report
 pipeline that validates/flags/plots those baseline results into Markdown +
 HTML -- see [docs/reporting.md](docs/reporting.md) and the
-[Week 1 technical report](docs/week1_report.md).
+[Week 1 technical report](docs/week1_report.md) -- and a background
+resource profiler (CPU/RAM/process/GPU, configurable interval, CSV/Parquet,
+Plotly viz) wired into every baseline run -- see
+[docs/profiling.md](docs/profiling.md).
 See [PROGRESS.md](PROGRESS.md) for detailed status and
 [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
@@ -201,6 +204,27 @@ measurement limitations, and [docs/week1_report.md](docs/week1_report.md)
 for the Week 1 technical report generated from this machine's real Day 6
 baseline run.
 
+### Resource profiling
+
+A Day 8 background profiler samples CPU/RAM/process memory (psutil) and
+GPU utilization/VRAM/power (pynvml, device-wide) at a configurable interval
+on a daemon thread, without blocking inference requests. It runs
+automatically with every `baseline` run above:
+
+```bash
+pip install -e ".[profiling]"   # plotly + pyarrow; CSV works without this
+python -m inference_optimizer baseline --config configs/baseline.yaml
+```
+
+Writes `baseline_<timestamp>_resource_samples.csv` (+ `.parquet` if pyarrow
+is installed) and `_resource_profile.html` (a Plotly time-series plot) to
+the baseline output directory, with their paths and the profiling overhead
+recorded on `BaselineReport.resource_profile`. Set `enable_profiling: false`
+or `profiling_interval_seconds: <float>` in the baseline YAML config to
+control it. See [docs/profiling.md](docs/profiling.md) for what each metric
+means and a confirmed measurement limitation (process-specific metrics
+measure this CLI's own process, not the llama.cpp subprocess it spawns).
+
 ## Development
 
 Cross-platform task runner (works without `make` on Windows):
@@ -217,17 +241,17 @@ Equivalent `make` targets exist in the `Makefile` for Unix/WSL users.
 ## Project Layout
 
 ```
-src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, cli)
+src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, profiler, cli)
 tests/unit/                 fast, mocked unit tests
 tests/integration/           real-subprocess/CLI tests, incl. opt-in model smoke test, Week 1 pipeline test
 configs/models/               model config YAML (name, tokenizer, revision, quant, params)
 data/workloads/                versioned prompt dataset (JSONL) + manifest, version-controlled
 scripts/                     one-off operational scripts
 benchmarks/                   benchmark suite (added later)
-results/                     persisted experiment output (gitignored)
+results/                     persisted experiment output incl. resource profiles (gitignored)
 reports/                     generated Markdown/HTML reports + plots (e.g. reports/week1/)
 dashboard/                   Streamlit dashboard (added later)
-docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md)
+docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md, profiling.md)
 ```
 
 ## License
