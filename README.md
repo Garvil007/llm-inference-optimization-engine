@@ -7,7 +7,7 @@ latency while tracking output quality.
 
 ## Status
 
-Day 8 of 28: project scaffold, hardware detection, typed config, structured
+Day 9 of 28: project scaffold, hardware detection, typed config, structured
 logging, a working llama.cpp inference backend (Qwen2.5-0.5B-Instruct) and a
 hardware-gated vLLM backend scaffold, a production-style FastAPI service
 (`/health`, `/models`, `/generate`, `/generate/stream`, `/metrics`) wrapping
@@ -20,10 +20,13 @@ directly end-to-end (readiness check, warmup, fixed workload, repeated runs,
 full provenance) -- see [docs/baseline.md](docs/baseline.md)), a report
 pipeline that validates/flags/plots those baseline results into Markdown +
 HTML -- see [docs/reporting.md](docs/reporting.md) and the
-[Week 1 technical report](docs/week1_report.md) -- and a background
+[Week 1 technical report](docs/week1_report.md) -- a background
 resource profiler (CPU/RAM/process/GPU, configurable interval, CSV/Parquet,
 Plotly viz) wired into every baseline run -- see
-[docs/profiling.md](docs/profiling.md).
+[docs/profiling.md](docs/profiling.md) -- and a quantization benchmarking
+framework comparing llama.cpp GGUF quants (Q4_K_M vs. Q8_0) with explicit
+cross-backend confounding disclosure and a generated findings document --
+see [docs/quantization.md](docs/quantization.md).
 See [PROGRESS.md](PROGRESS.md) for detailed status and
 [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
@@ -225,6 +228,26 @@ control it. See [docs/profiling.md](docs/profiling.md) for what each metric
 means and a confirmed measurement limitation (process-specific metrics
 measure this CLI's own process, not the llama.cpp subprocess it spawns).
 
+### Quantization benchmark
+
+A Day 9 configuration-matrix benchmark that runs one baseline per
+precision/quantization/backend combination against identical prompts,
+sampling settings, and target output length, then compares them:
+
+```bash
+pip install -e ".[report]"   # matplotlib, for the comparison plots
+python -m inference_optimizer quantization-benchmark \
+  --config configs/quantization_matrix.yaml --reports-dir reports/quantization
+```
+
+Writes a comparison table (`comparison.csv`), bar-chart plots, and a
+technical findings document (`findings.md`) to `reports/quantization/`, and
+explicitly marks the comparison `confounded_by_backend` whenever more than
+one backend ran. See [docs/quantization.md](docs/quantization.md) for the
+configured matrix, this machine's real Q4_K_M vs. Q8_0 results, why GGUF and
+vLLM quantization formats aren't interchangeable, and measurement
+limitations.
+
 ## Development
 
 Cross-platform task runner (works without `make` on Windows):
@@ -241,7 +264,7 @@ Equivalent `make` targets exist in the `Makefile` for Unix/WSL users.
 ## Project Layout
 
 ```
-src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, profiler, cli)
+src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, profiler, quantization, cli)
 tests/unit/                 fast, mocked unit tests
 tests/integration/           real-subprocess/CLI tests, incl. opt-in model smoke test, Week 1 pipeline test
 configs/models/               model config YAML (name, tokenizer, revision, quant, params)
@@ -251,7 +274,7 @@ benchmarks/                   benchmark suite (added later)
 results/                     persisted experiment output incl. resource profiles (gitignored)
 reports/                     generated Markdown/HTML reports + plots (e.g. reports/week1/)
 dashboard/                   Streamlit dashboard (added later)
-docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md, profiling.md)
+docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md, profiling.md, quantization.md)
 ```
 
 ## License

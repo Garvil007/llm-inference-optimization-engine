@@ -392,6 +392,73 @@ def report(
         typer.echo(f"[{flag.level.upper()}] {flag.code}: {flag.message}")
 
 
+@app.command("quantization-benchmark")
+def quantization_benchmark(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/quantization_matrix.yaml"), help="Quantization matrix config YAML."
+    ),
+    reports_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/quantization"), help="Where to write the comparison table/plots/findings."
+    ),
+) -> None:
+    """Run the Day 9 quantization benchmark matrix: one baseline run per
+    configured precision/backend experiment, sharing identical prompts,
+    sampling settings, and target output lengths. Writes a comparison CSV,
+    bar-chart plots, and a Markdown findings document to `reports_dir`. See
+    docs/quantization.md.
+    """
+    asyncio.run(_run_quantization_benchmark_command(config, reports_dir))
+
+
+async def _run_quantization_benchmark_command(config_path: Path, reports_dir: Path) -> None:
+    from inference_optimizer.quantization import (
+        load_quantization_matrix,
+        run_quantization_matrix,
+        write_comparison_csv,
+        write_findings_markdown,
+    )
+
+    try:
+        matrix_config = load_quantization_matrix(config_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load quantization matrix config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    report = await run_quantization_matrix(matrix_config)
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = write_comparison_csv(report.comparison_rows, reports_dir / "comparison.csv")
+    findings_path = write_findings_markdown(report, reports_dir / "findings.md")
+
+    try:
+        from inference_optimizer.quantization.plots import generate_comparison_plots
+
+        plot_paths = generate_comparison_plots(report.comparison_rows, reports_dir)
+    except ImportError:
+        logger.info("quantization_plots_skipped_matplotlib_not_installed")
+        plot_paths = {}
+
+    for result in report.results:
+        status_detail = (
+            "completed"
+            if result.status == "completed"
+            else f"{result.status}: {result.unavailable_reason}"
+        )
+        typer.echo(f"{result.spec.id} ({result.spec.precision_label}): {status_detail}")
+
+    if report.confounded_by_backend:
+        typer.echo(
+            "WARNING: comparison spans multiple backend_type values -- "
+            "see findings.md's confounding disclosure.",
+            err=True,
+        )
+
+    typer.echo(f"Comparison table: {csv_path}")
+    typer.echo(f"Findings document: {findings_path}")
+    for field_name, path in plot_paths.items():
+        typer.echo(f"Plot ({field_name}): {path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

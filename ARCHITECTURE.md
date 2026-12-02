@@ -484,10 +484,56 @@ returns as soon as the daemon thread is launched; all sampling (including
 pynvml's potentially slow first init) happens off the caller's thread. The
 baseline runner's `await backend.generate_stream(...)` calls are unaffected.
 
+## Module map (Day 9 additions)
+
+`quantization/` adds a config-matrix benchmark on top of the Day 6 baseline
+runner, without modifying it: `models.py` (QuantizationExperimentSpec/
+Result/ComparisonRow/MatrixReport), `config.py` (QuantizationMatrixConfig +
+YAML loader, `configs/quantization_matrix.yaml`), `runner.py`
+(`run_quantization_matrix` — builds one `BaselineConfig` per experiment and
+calls `baseline/runner.py::run_baseline()` unmodified), `comparison.py`
+(builds the comparison table from completed experiments only, computes
+`confounded_by_backend`), `plots.py` (matplotlib bar charts), `findings.py`
+(renders the Markdown findings document). `cli/main.py` gained a
+`quantization-benchmark` command.
+
+## Key decisions (Day 9)
+
+**The matrix runner never duplicates baseline orchestration.** Each
+experiment is just a `BaselineConfig` built from the matrix's shared
+settings plus one experiment's `model_config_path`/`backend_type`, run
+through the existing `run_baseline()`. An unavailable backend (vLLM on this
+machine) is caught by that function's existing exception handling and comes
+back as `status="unavailable"` with the real exception text — the matrix
+runner adds no new fabrication risk on top of what Day 6 already prevents.
+
+**GGUF and vLLM quantization are tracked as different format families, not
+flattened into a shared "bit width" axis.** `QuantizationExperimentSpec` and
+`QuantizationComparisonRow` both carry a `format_family` field
+("gguf"/"vllm_native") specifically so a report can never present "Q4_K_M"
+and "INT4" as the same measurement just because both are casually 4-bit —
+see docs/quantization.md.
+
+**Cross-backend comparisons are marked confounded, not silently merged.**
+`confounded_by_backend` is computed once `comparison.py` knows the full set
+of *completed* experiments: true the moment more than one `backend_type`
+appears among them. This was verified on this machine's real run to stay
+`False` (both completed experiments used llama-cpp) and separately exercised
+with fakes in `test_quantization_runner.py` for the cross-backend case.
+
+**A new GGUF quant file was downloaded rather than inferring a comparison
+from the existing one.** `configs/models/qwen2.5-0.5b-instruct-q8_0.yaml` +
+the actual `qwen2.5-0.5b-instruct-q8_0.gguf` file give a second, real,
+same-model-family data point — the only way to avoid "comparing different
+model families as though only quantization changed" while still having more
+than one completed experiment to compare.
+
 ## Not yet built
 
-Quantization experiments, evaluation harness, dashboard, Docker/CI,
-concurrent/load benchmarking, config recommendation, process-level profiling
-of the llama.cpp subprocess itself (vs. the orchestrator), and wiring the
-workload dataset into the Day 4 benchmark CLI (which still takes a single
-repeated prompt) — scoped to later days per the 28-day plan.
+Evaluation harness, dashboard, Docker/CI, concurrent/load benchmarking,
+config recommendation, process-level profiling of the llama.cpp subprocess
+itself (vs. the orchestrator), wiring the workload dataset into the Day 4
+benchmark CLI (which still takes a single repeated prompt), vLLM FP16/INT8/
+INT4 quantization runs (blocked on a Linux+CUDA host and, for INT8/INT4, on
+wiring `--quantization` into `vllm_backend.py`'s launch command) — scoped to
+later days per the 28-day plan.

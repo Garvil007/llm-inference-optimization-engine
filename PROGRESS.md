@@ -726,3 +726,90 @@ device-wide-not-process-attributed caveat with real data, not assumption.
   path) was not wired to the profiler — only the Day 6 baseline runner was,
   to keep this day's scope to one clear integration point.
   comparison exists — all explicitly Week 2+ scope.
+
+## Day 9 — Quantization benchmarking framework
+
+**Built:**
+- `src/inference_optimizer/quantization/` package: `models.py`
+  (`QuantizationExperimentSpec`/`Result`/`ComparisonRow`/`MatrixReport`),
+  `config.py` (`QuantizationMatrixConfig` + loader), `runner.py`
+  (`run_quantization_matrix` — one Day 6 `run_baseline()` call per
+  experiment, reusing it unmodified), `comparison.py` (builds comparison
+  rows from completed experiments only, sets `confounded_by_backend`),
+  `plots.py` (matplotlib bar charts), `findings.py` (Markdown findings
+  document renderer).
+- `configs/quantization_matrix.yaml`: 5 experiments — `llama_cpp_q4_k_m`,
+  `llama_cpp_q8_0` (both llama.cpp, same model/tokenizer/revision, only the
+  GGUF quant differs), and `vllm_fp16`/`vllm_int8`/`vllm_int4` (kept in the
+  matrix to record *why* they can't run on this machine, not as three
+  separate failed quantization attempts).
+- `configs/models/qwen2.5-0.5b-instruct-q8_0.yaml` + downloaded
+  `.cache/models/qwen2.5-0.5b-instruct-q8_0.gguf` (675 MB, same repo/revision
+  as the existing Q4_K_M config) — needed for a genuinely isolated
+  quantization comparison (same model family, only quant differs).
+- `python -m inference_optimizer quantization-benchmark` CLI command.
+- `docs/quantization.md`.
+- Real artifacts: `reports/quantization/{comparison.csv, findings.md,
+  comparison_latency_p95.png, comparison_throughput_p50.png,
+  comparison_peak_process_rss.png, comparison_peak_gpu_memory.png}` and
+  `results/quantization/{llama_cpp_q4_k_m,llama_cpp_q8_0}/` (full baseline
+  artifacts per experiment).
+
+**Design decisions:**
+- The quantization runner is a thin orchestration layer over the unmodified
+  Day 6 `run_baseline()` — no duplicated backend-start/warmup/repeat logic.
+  An unavailable backend (vLLM on this machine) is caught by
+  `run_baseline()`'s existing exception handling and surfaces as
+  `status="unavailable"` with the real exception text; never fabricated.
+- `format_family` ("gguf" vs. "vllm_native") is tracked on every experiment
+  spec and comparison row specifically so the framework can never flatten
+  "Q4_K_M" and "INT4" into "both 4-bit" — see docs/quantization.md's
+  "Why formats aren't interchangeable" section.
+- `confounded_by_backend` is computed once, over the set of *completed*
+  results only (skipped/unavailable experiments don't count toward it), and
+  is set on every comparison row plus the report as a whole, per the
+  brief's explicit confounding requirement.
+- Comparison metrics are the mean of each repeat's p50/p95 across all
+  repeats in a run (not just the last repeat), matching
+  `report/variability.py`'s repeat-averaging convention from Day 7.
+
+**Real run on this machine:** `llama_cpp_q4_k_m` and `llama_cpp_q8_0` both
+completed (6 sampled prompts x 3 repeats, 2 warmup). Q4_K_M: peak process RSS
+122.37 MB, TTFT p50 616.0ms, TPOT p50 31.8ms/token, latency p95 6311.5ms,
+throughput p50 17.6 tok/s. Q8_0: peak process RSS 187.72 MB, TTFT p50
+676.8ms, TPOT p50 33.6ms/token, latency p95 8094.0ms, throughput p50
+15.0 tok/s — Q8_0 is measurably slower and heavier on this CPU, a real,
+not-confounded-by-backend finding (both ran on llama-cpp). GPU memory was
+identical (364.92 MB) across both, reconfirming the Day 8
+device-wide-not-process-attributed caveat. All three `vllm_*` experiments
+came back `unavailable` with the same real `UnsupportedHardwareError`
+message this project has seen since Day 3 (Windows, no confirmed Linux+CUDA
+host) — recorded in `unsupported_notes`, not silently dropped.
+
+**Test/CLI results (measured, this session):**
+- New tests: `test_quantization_config.py` (4), `test_quantization_runner.py`
+  (4, fake backends — mixed completed/unavailable, same-backend
+  non-confound, cross-backend confound, startup crash recorded not raised),
+  `test_quantization_findings.py` (3), `test_quantization_plots.py` (2).
+  13/13 new tests passed.
+- `pytest` (full suite): 173 passed, 1 skipped, same 3 pre-existing
+  `test_hardware_detector.py` failures as every prior day (unrelated,
+  untouched).
+- `ruff check src tests`: all checks passed.
+- `mypy src`: no issues found (68 source files).
+- Real CLI run (`quantization-benchmark`): completed exactly as designed —
+  2 completed experiments, 3 correctly-explained unavailable experiments,
+  comparison CSV/plots/findings all written with real measured numbers.
+
+**Unresolved / deferred:**
+- Only one quantization format pair (Q4_K_M vs. Q8_0) actually ran on this
+  machine; no FP16/INT8/INT4 numbers exist here because vLLM cannot start
+  (same hardware limitation as every prior day).
+- `VLLMModelSource.quantization` is not wired into `vllm_backend.py`'s
+  launch command (no `--quantization` flag) — moot while vLLM can't start
+  here, but real Week 2+ vLLM INT8/INT4 runs would need that wiring plus a
+  verified AWQ/GPTQ/bitsandbytes checkpoint.
+- Same Day 8 profiler limitation applies to every quantization experiment's
+  process metrics (orchestrator process, not the llama_cpp.server
+  subprocess).
+- No optimizations attempted or implemented this day, per the brief.

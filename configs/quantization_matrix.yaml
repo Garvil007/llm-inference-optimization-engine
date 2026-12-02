@@ -1,0 +1,83 @@
+# Day 9 quantization benchmark matrix config. Fields match QuantizationMatrixConfig
+# (src/inference_optimizer/quantization/config.py); see docs/quantization.md.
+#
+# Shared fields below are applied identically to every experiment -- same
+# sampled workload, sampling settings, warmup/repeat counts, target output
+# length -- so only model_config_path/backend_type (and therefore quantization
+# format) vary between experiments.
+
+workload_path: data/workloads/prompts_v1.jsonl
+sample_count: 6
+sample_seed: 0
+categories: null
+input_length_targets: null
+
+warmup_count: 2
+repeats: 3
+
+tokenizer_repo: null
+max_tokens_override: null
+
+output_dir: results/quantization
+enable_profiling: true
+profiling_interval_seconds: 0.5
+
+experiments:
+  # Both GGUF quants below use the SAME model/tokenizer/revision (see
+  # configs/models/qwen2.5-0.5b-instruct*.yaml) -- only the quantization
+  # differs, so this pair is a genuinely isolated quantization comparison.
+  - id: llama_cpp_q4_k_m
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    precision_label: Q4_K_M
+    format_family: gguf
+    description: >
+      llama.cpp GGUF Q4_K_M (4-bit k-quant, medium) -- the model this project
+      has used since Day 3.
+
+  - id: llama_cpp_q8_0
+    model_config_path: configs/models/qwen2.5-0.5b-instruct-q8_0.yaml
+    backend_type: llama-cpp
+    precision_label: Q8_0
+    format_family: gguf
+    description: >
+      llama.cpp GGUF Q8_0 (8-bit, near-lossless relative to FP16) -- same
+      base model/tokenizer/revision as llama_cpp_q4_k_m, downloaded
+      specifically for this comparison.
+
+  # The three vLLM entries below are expected to be unavailable on this
+  # Windows/no-confirmed-CUDA-host machine (see backends/vllm_backend.py's
+  # hardware gate, confirmed since Day 3). They are kept in the matrix so the
+  # abstraction supports them and so the framework records *why* they didn't
+  # run rather than silently omitting them. VLLMModelSource.quantization is
+  # not yet wired into vllm_backend.py's launch command (no --quantization
+  # flag) -- moot while vLLM cannot start here at all; a real Week 2+ run on
+  # a Linux+CUDA host would need that wiring plus a verified AWQ/GPTQ/
+  # bitsandbytes-quantized checkpoint repo_id before INT8/INT4 could run.
+  - id: vllm_fp16
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: vllm
+    precision_label: FP16
+    format_family: vllm_native
+    description: >
+      vLLM full-precision (FP16/BF16) on the HF (safetensors) checkpoint --
+      not a GGUF file; vLLM cannot load .gguf at all.
+
+  - id: vllm_int8
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: vllm
+    precision_label: INT8
+    format_family: vllm_native
+    description: >
+      vLLM INT8 (would use bitsandbytes/AWQ/GPTQ, not yet wired into the
+      launch command) -- not comparable to llama.cpp's GGUF quantization
+      even if both were available.
+
+  - id: vllm_int4
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: vllm
+    precision_label: INT4
+    format_family: vllm_native
+    description: >
+      vLLM INT4 (same caveat as vllm_int8) -- "4-bit" here is not the same
+      algorithm as llama.cpp's Q4_K_M.

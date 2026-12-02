@@ -1,0 +1,3 @@
+experiment_id,precision_label,backend_type,format_family,model_name,peak_process_rss_mb,peak_gpu_memory_used_mb,ttft_ms_p50,tpot_ms_p50,latency_ms_p95,throughput_tps_p50,confounded_by_backend
+llama_cpp_q4_k_m,Q4_K_M,llama-cpp,gguf,qwen2.5-0.5b-instruct,122.37,364.92,615.9997333306819,31.81188599560993,6311.461433351117,17.629537846782082,False
+llama_cpp_q8_0,Q8_0,llama-cpp,gguf,qwen2.5-0.5b-instruct,187.72,364.92,676.7513666709419,33.63353824482431,8093.965816655934,15.001888900112839,False

@@ -1,0 +1,30 @@
+# Same base model/tokenizer/revision as configs/models/qwen2.5-0.5b-instruct.yaml
+# (Qwen/Qwen2.5-0.5B-Instruct, Apache-2.0) -- only the GGUF quantization differs.
+# Used by Day 9's quantization benchmark to compare Q4_K_M vs Q8_0 on llama.cpp
+# with the model family held fixed, per the brief's "do not compare different
+# model families as though only quantization changed" rule.
+name: qwen2.5-0.5b-instruct
+tokenizer: Qwen/Qwen2.5-0.5B-Instruct
+revision: 9217f5db79a29953eb74d5343926648285ec7e67
+context_limit: 2048
+quantization: Q8_0
+license: apache-2.0
+
+default_params:
+  temperature: 0.7
+  top_p: 0.9
+  max_tokens: 256
+
+# Download with:
+#   curl -L -o .cache/models/qwen2.5-0.5b-instruct-q8_0.gguf \
+#     https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
+llama_cpp:
+  repo_id: Qwen/Qwen2.5-0.5B-Instruct-GGUF
+  filename: qwen2.5-0.5b-instruct-q8_0.gguf
+  model_path: .cache/models/qwen2.5-0.5b-instruct-q8_0.gguf
+
+# vLLM scaffold only on this machine (see qwen2.5-0.5b-instruct.yaml); not used
+# for the Q8_0 GGUF path (vLLM doesn't consume .gguf files at all).
+vllm:
+  repo_id: Qwen/Qwen2.5-0.5B-Instruct
+  quantization: none

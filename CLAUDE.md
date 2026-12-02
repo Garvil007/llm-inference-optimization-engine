@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 8)
+## Current architecture (Day 9)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -72,4 +72,17 @@ CSV/Parquet persistence, a Plotly time-series HTML plot, and an overhead
 summary, all tied to that run's `run_id` via `BaselineReport.resource_profile`.
 GPU metrics are device-wide; process metrics are the orchestrator's own
 process, not the llama.cpp subprocess it spawns -- see docs/profiling.md's
-measurement limitations before trusting a process-level number.
+measurement limitations before trusting a process-level number. Day 9 adds
+a quantization benchmarking framework (`quantization/`, `python -m
+inference_optimizer quantization-benchmark --config
+configs/quantization_matrix.yaml`) that runs one Day 6 baseline per
+precision/backend combination and compares them. Only llama.cpp GGUF
+Q4_K_M vs. Q8_0 (same model/tokenizer/revision, `configs/models/
+qwen2.5-0.5b-instruct{,-q8_0}.yaml`) actually completes on this machine;
+the three configured vLLM entries (FP16/INT8/INT4) come back `unavailable`
+for the same Windows/no-confirmed-CUDA-host reason vLLM has hit since Day 3
+-- not three separate failed quantization attempts. GGUF and vLLM
+quantization formats are tracked under different `format_family` values
+and never presented as interchangeable even when both are casually
+"4-bit"; a comparison spanning more than one `backend_type` is marked
+`confounded_by_backend`. See docs/quantization.md.
