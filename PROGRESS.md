@@ -812,4 +812,72 @@ host) — recorded in `unsupported_notes`, not silently dropped.
 - Same Day 8 profiler limitation applies to every quantization experiment's
   process metrics (orchestrator process, not the llama_cpp.server
   subprocess).
+
+## Day 10 — Concurrent load-testing engine
+
+**Built:** `src/inference_optimizer/loadtest/` (`models.py`, `config.py`,
+`hardware_limits.py`, `request.py`, `closed_loop.py`, `open_loop.py`,
+`comparison.py`, `plots.py`, `findings.py`, `persistence.py`), a
+`load-test` CLI command, `configs/load_test.yaml`, and
+`docs/load_testing.md`. Closed-loop concurrency sweeps (fixed client count,
+`asyncio.Barrier`-synchronized start) and open-loop arrival-rate sweeps
+(Poisson-process scheduling) against the real Day 4 API over `httpx`, with
+warmup/steady/cooldown phases, hardware-aware concurrency clamping, no
+retries, and a throughput-vs-p95-latency saturation finding.
+
+**Design decisions:**
+- `loadtest/request.py::issue_request` reuses `benchmark/client.py`'s
+  `_consume_sse_stream` SSE-parsing core — same three-clock-sample TTFT/
+  latency measurement as Day 4, not duplicated.
+- `hardware_limits.py` clamps configured concurrency levels to
+  `2x logical_cores` (computed from a fresh `detect_hardware()` call, never
+  cached) — anything skipped is recorded with its real reason, never
+  silently dropped.
+- `detect_saturation()` states its exact methodology (p95 latency growth
+  >= 1.5x with throughput gain < 10%) rather than eyeballing a level, and
+  reports "not observed" when the data doesn't show it.
+- Tests use the real `api/app.py` FastAPI app over `httpx.ASGITransport`
+  with a controllable fake `InferenceBackend` — the brief's "fake HTTP
+  server" requirement, satisfied with the real app/router/concurrency-
+  limiter stack rather than a bespoke mock.
+
+**Real run on this machine (critical finding):** Against the live
+llama.cpp-backed API (`max_tokens=16`, 2s/6s/1s warmup/steady/cooldown),
+closed-loop concurrency 1/2/4 showed **0/26, 13/99, and 175/175 "successful"
+requests with zero generated tokens respectively.** Confirmed by direct
+reproduction outside the engine (`asyncio.gather` of 4 real concurrent
+requests): one HTTP 500, three hung past timeout. **This is a backend
+concurrency-safety bug, not a performance effect** — the single
+`llama_cpp.server` instance is not safe under genuine parallel requests.
+`empty_output_responses` was added to `RunSummary` (derived from the
+existing `output_tokens_per_second == 0.0` field, no new raw data invented)
+specifically to make this visible; without it, `achieved_throughput_
+requests_per_second` (4.33 → 16.50 → 29.17 req/s) would read as a real 6.7x
+scaling finding instead of mostly-empty responses. The saturation detector
+correctly found "not observed" by its stated methodology, but that
+conclusion is itself undermined by the bug — see docs/load_testing.md.
+Open-loop runs (1.0, 2.0 req/s) showed 0 empty outputs, consistent with the
+bug being about true parallelism, not raw rate.
+
+**Test results (measured, this session):** 19/19 new
+`test_loadtest_*.py` tests passed (hardware-limit clamping, closed/open-loop
+against the real FastAPI app via ASGITransport + a fake backend, saturation
+detection, findings rendering, config loading). Full suite: 189 passed, same
+3 pre-existing unrelated `test_hardware_detector.py` failures. `ruff check`:
+all checks passed. `mypy src`: no issues found (80 source files).
+
+**Unresolved / deferred:**
+- The llama.cpp backend concurrency-safety bug found above is not fixed —
+  Day 10 is measurement/diagnosis only.
+- `configs/load_test.yaml` uses a reduced concurrency matrix ([1,2,4], not
+  the full [1,2,4,8,16,32]) for real-run feasibility; the engine itself
+  supports the full range (exercised via fakes in tests).
+- No vLLM comparison data — same Windows/no-CUDA-host gap as every prior
+  day.
+- A stale `llama_cpp.server` subprocess from this session's first real run
+  was left bound to port 8731 (its parent `uvicorn` process was stopped,
+  but the child survived) and could not be cleaned up because this
+  session's permission mode denied killing it; the user may need to end
+  that process manually before starting another real `serve` run on this
+  machine.
 - No optimizations attempted or implemented this day, per the brief.

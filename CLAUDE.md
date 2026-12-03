@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 9)
+## Current architecture (Day 10)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -85,4 +85,16 @@ for the same Windows/no-confirmed-CUDA-host reason vLLM has hit since Day 3
 quantization formats are tracked under different `format_family` values
 and never presented as interchangeable even when both are casually
 "4-bit"; a comparison spanning more than one `backend_type` is marked
-`confounded_by_backend`. See docs/quantization.md.
+`confounded_by_backend`. See docs/quantization.md. Day 10 adds a concurrent
+load-testing engine (`loadtest/`, `python -m inference_optimizer load-test
+--config configs/load_test.yaml --base-url <running serve instance>`):
+closed-loop concurrency sweeps and open-loop arrival-rate sweeps against the
+Day 4 API, with hardware-aware concurrency clamping, warmup/steady/cooldown
+phases, no retries, and a throughput-vs-p95-latency saturation finding. A
+real run found that concurrent requests to this project's single
+`llama_cpp.server` instance can return empty completions (175/175 at
+concurrency 4) or crash (HTTP 500 on direct reproduction) rather than just
+run slower -- a backend concurrency-safety bug, not a performance effect.
+`RunSummary.empty_output_responses` makes this visible in every report so
+`achieved_throughput_requests_per_second` is never read in isolation. See
+docs/load_testing.md.

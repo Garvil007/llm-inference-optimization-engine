@@ -7,7 +7,7 @@ latency while tracking output quality.
 
 ## Status
 
-Day 9 of 28: project scaffold, hardware detection, typed config, structured
+Day 10 of 28: project scaffold, hardware detection, typed config, structured
 logging, a working llama.cpp inference backend (Qwen2.5-0.5B-Instruct) and a
 hardware-gated vLLM backend scaffold, a production-style FastAPI service
 (`/health`, `/models`, `/generate`, `/generate/stream`, `/metrics`) wrapping
@@ -26,7 +26,11 @@ Plotly viz) wired into every baseline run -- see
 [docs/profiling.md](docs/profiling.md) -- and a quantization benchmarking
 framework comparing llama.cpp GGUF quants (Q4_K_M vs. Q8_0) with explicit
 cross-backend confounding disclosure and a generated findings document --
-see [docs/quantization.md](docs/quantization.md).
+see [docs/quantization.md](docs/quantization.md) -- and a concurrent
+load-testing engine (closed-loop concurrency sweeps, open-loop arrival-rate
+sweeps, hardware-aware clamping, a throughput-vs-p95-latency saturation
+finding) that surfaced a real llama.cpp backend concurrency-safety bug on
+this machine -- see [docs/load_testing.md](docs/load_testing.md).
 See [PROGRESS.md](PROGRESS.md) for detailed status and
 [ARCHITECTURE.md](ARCHITECTURE.md) for design decisions.
 
@@ -248,6 +252,29 @@ configured matrix, this machine's real Q4_K_M vs. Q8_0 results, why GGUF and
 vLLM quantization formats aren't interchangeable, and measurement
 limitations.
 
+### Load testing
+
+A Day 10 concurrent load-testing engine against a running API server:
+
+```bash
+python -m inference_optimizer serve --port 8742   # separate terminal
+
+pip install -e ".[report]"   # matplotlib, for the comparison plots
+python -m inference_optimizer load-test \
+  --config configs/load_test.yaml --base-url http://127.0.0.1:8742 \
+  --reports-dir reports/load_test
+```
+
+Runs closed-loop concurrency sweeps and open-loop arrival-rate sweeps
+(warmup/steady/cooldown phases, hardware-aware concurrency clamping, no
+retries), writing raw per-request outcomes, a throughput-vs-p95-latency
+comparison, plots, and a findings document to `reports/load_test/`. See
+[docs/load_testing.md](docs/load_testing.md) -- including a real backend
+concurrency-safety bug this run found (concurrent requests to this
+project's llama.cpp backend can return empty completions or crash, not
+just run slower) that materially changes how the throughput numbers should
+be read.
+
 ## Development
 
 Cross-platform task runner (works without `make` on Windows):
@@ -264,7 +291,7 @@ Equivalent `make` targets exist in the `Makefile` for Unix/WSL users.
 ## Project Layout
 
 ```
-src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, profiler, quantization, cli)
+src/inference_optimizer/   application code (hardware, config, logging, backends, api, benchmark, workload, baseline, report, profiler, quantization, loadtest, cli)
 tests/unit/                 fast, mocked unit tests
 tests/integration/           real-subprocess/CLI tests, incl. opt-in model smoke test, Week 1 pipeline test
 configs/models/               model config YAML (name, tokenizer, revision, quant, params)
@@ -274,7 +301,7 @@ benchmarks/                   benchmark suite (added later)
 results/                     persisted experiment output incl. resource profiles (gitignored)
 reports/                     generated Markdown/HTML reports + plots (e.g. reports/week1/)
 dashboard/                   Streamlit dashboard (added later)
-docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md, profiling.md, quantization.md)
+docs/                        design docs and reports (benchmarking.md, workload.md, baseline.md, reporting.md, week1_report.md, profiling.md, quantization.md, load_testing.md)
 ```
 
 ## License

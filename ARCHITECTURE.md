@@ -528,12 +528,63 @@ same-model-family data point — the only way to avoid "comparing different
 model families as though only quantization changed" while still having more
 than one completed experiment to compare.
 
+## Module map (Day 10 additions)
+
+`loadtest/` adds a concurrent load-testing engine on top of the Day 4 HTTP
+API: `models.py` (RequestOutcome/RunSummary/ClosedLoopRunResult/
+OpenLoopRunResult/LoadTestReport), `config.py` (LoadTestConfig + YAML
+loader, `configs/load_test.yaml`), `hardware_limits.py` (clamps configured
+concurrency levels to a fresh `detect_hardware()`-derived ceiling),
+`request.py` (`issue_request` — the shared per-request SSE issuer, reusing
+`benchmark/client.py::_consume_sse_stream`), `closed_loop.py`
+(`run_closed_loop` — fixed-client-count, barrier-synchronized), `open_loop.py`
+(`run_open_loop` — Poisson arrival-rate scheduling), `comparison.py`
+(throughput-vs-p95-latency table + `detect_saturation`), `plots.py`
+(matplotlib line charts), `findings.py` (renders the Markdown findings
+document), `persistence.py` (raw JSONL + report JSON). `cli/main.py` gained
+a `load-test` command.
+
+## Key decisions (Day 10)
+
+**Closed-loop and open-loop share one request issuer, not two.**
+`loadtest/request.py::issue_request` is called by both `closed_loop.py` and
+`open_loop.py`; it reuses `benchmark/client.py`'s private
+`_consume_sse_stream` SSE-parsing core rather than re-implementing TTFT/
+latency measurement a third time in this codebase.
+
+**Hardware-aware clamping is a ceiling, not a target.** `2x logical_cores`
+(always from a fresh `detect_hardware()` call, per CLAUDE.md's hardware
+rule) is generous enough to let a run observe real contention building
+rather than refusing to test anywhere near the core count; anything above
+it is recorded with its real reason in `LoadTestReport.
+hardware_skipped_concurrency_levels`, never silently dropped.
+
+**Saturation detection states its exact threshold, not a judgment call.**
+`detect_saturation()`'s 1.5x-latency / <10%-throughput-gain rule is a fixed,
+documented methodology so the same run always produces the same verdict;
+"not observed" is a real, reportable outcome, not a failure to find
+something.
+
+**The real run surfaced a backend bug the design didn't anticipate, and the
+reporting model was extended to make it visible rather than averaged away.**
+`RunSummary.empty_output_responses` was added *after* a real closed-loop run
+at concurrency 4 showed every "successful" response returning zero
+generated tokens — confirmed by direct reproduction outside the engine
+(concurrent requests to llama.cpp produced an HTTP 500 and hangs). It is
+derived from the existing `output_tokens_per_second == 0.0` signal (no new
+raw field invented) and is surfaced in every comparison table and the
+findings document's dedicated warning section — see docs/load_testing.md.
+Without it, `achieved_throughput_requests_per_second` alone would present a
+~6.7x throughput "improvement" that is actually mostly empty responses.
+
 ## Not yet built
 
-Evaluation harness, dashboard, Docker/CI, concurrent/load benchmarking,
-config recommendation, process-level profiling of the llama.cpp subprocess
-itself (vs. the orchestrator), wiring the workload dataset into the Day 4
-benchmark CLI (which still takes a single repeated prompt), vLLM FP16/INT8/
-INT4 quantization runs (blocked on a Linux+CUDA host and, for INT8/INT4, on
-wiring `--quantization` into `vllm_backend.py`'s launch command) — scoped to
+Evaluation harness, dashboard, Docker/CI, config recommendation,
+process-level profiling of the llama.cpp subprocess itself (vs. the
+orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
+(which still takes a single repeated prompt), vLLM FP16/INT8/INT4
+quantization runs (blocked on a Linux+CUDA host and, for INT8/INT4, on
+wiring `--quantization` into `vllm_backend.py`'s launch command), a fix for
+the Day 10 llama.cpp concurrency-safety bug (e.g. serializing access to the
+single model context, or running multiple model instances) — scoped to
 later days per the 28-day plan.

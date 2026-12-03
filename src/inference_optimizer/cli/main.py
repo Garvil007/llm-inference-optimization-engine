@@ -459,6 +459,103 @@ async def _run_quantization_benchmark_command(config_path: Path, reports_dir: Pa
         typer.echo(f"Plot ({field_name}): {path}")
 
 
+@app.command("load-test")
+def load_test(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/load_test.yaml"), help="Load test config YAML."
+    ),
+    base_url: str | None = typer.Option(
+        None, help="Override the config's base_url (e.g. a running `serve` instance)."
+    ),
+    reports_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/load_test"), help="Where to write tables/plots/findings."
+    ),
+) -> None:
+    """Run the Day 10 concurrent load-testing engine: closed-loop concurrency
+    sweeps and open-loop arrival-rate sweeps against a running API server,
+    with hardware-aware clamping, warmup/steady/cooldown phases, and a
+    throughput-vs-p95-latency saturation finding. See docs/load_testing.md.
+    """
+    asyncio.run(_run_load_test_command(config, base_url, reports_dir))
+
+
+async def _run_load_test_command(
+    config_path: Path, base_url_override: str | None, reports_dir: Path
+) -> None:
+    from inference_optimizer.loadtest import (
+        load_load_test_config,
+        run_load_test,
+        write_findings_markdown,
+        write_outcomes_jsonl,
+        write_report_json,
+    )
+
+    try:
+        load_test_config = load_load_test_config(config_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load load test config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if base_url_override:
+        load_test_config = load_test_config.model_copy(update={"base_url": base_url_override})
+
+    report = await run_load_test(load_test_config)
+
+    load_test_config.output_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    report_json_path = write_report_json(
+        report, load_test_config.output_dir / "load_test_report.json"
+    )
+    outcomes_path = write_outcomes_jsonl(
+        report, load_test_config.output_dir / "load_test_outcomes.jsonl"
+    )
+    findings_path = write_findings_markdown(report, reports_dir / "findings.md")
+
+    plot_paths: dict[str, Path] = {}
+    try:
+        from inference_optimizer.loadtest.plots import (
+            generate_closed_loop_plot,
+            generate_open_loop_plot,
+        )
+
+        closed_plot = generate_closed_loop_plot(report.closed_loop_results, reports_dir)
+        if closed_plot:
+            plot_paths["throughput_vs_latency"] = closed_plot
+        open_plot = generate_open_loop_plot(report.open_loop_results, reports_dir)
+        if open_plot:
+            plot_paths["arrival_rate_vs_latency"] = open_plot
+    except ImportError:
+        logger.info("loadtest_plots_skipped_matplotlib_not_installed")
+
+    for note in report.hardware_skipped_concurrency_levels:
+        typer.echo(f"SKIPPED (hardware limit): {note.reason}", err=True)
+    for closed_result in report.closed_loop_results:
+        typer.echo(
+            f"closed_loop concurrency={closed_result.concurrency}: "
+            f"throughput={closed_result.summary.achieved_throughput_requests_per_second:.2f}req/s "
+            f"p95={closed_result.summary.latency_ms.p95}ms "
+            f"failure_rate={closed_result.summary.failure_rate}"
+        )
+    for open_result in report.open_loop_results:
+        typer.echo(
+            f"open_loop target_rate={open_result.target_arrival_rate_per_second}req/s "
+            f"achieved_rate={open_result.achieved_arrival_rate_per_second:.2f}req/s "
+            f"p95={open_result.summary.latency_ms.p95}ms "
+            f"failure_rate={open_result.summary.failure_rate}"
+        )
+
+    if report.saturation.observed:
+        typer.echo(f"Saturation observed at concurrency {report.saturation.concurrency_level}.")
+    else:
+        typer.echo(f"Saturation not observed: {report.saturation.detail}")
+
+    typer.echo(f"Raw outcomes: {outcomes_path}")
+    typer.echo(f"Report JSON: {report_json_path}")
+    typer.echo(f"Findings document: {findings_path}")
+    for field_name, path in plot_paths.items():
+        typer.echo(f"Plot ({field_name}): {path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),
