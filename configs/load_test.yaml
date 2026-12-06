@@ -1,10 +1,8 @@
-# Day 10 load test config. Feasibility note: concurrency_levels/arrival_rates
-# and the warmup/steady/cooldown durations below are deliberately small for a
-# real run on this CPU-only laptop (see docs/load_testing.md) -- the engine
-# itself supports the full brief-specified concurrency set [1,2,4,8,16,32]
-# (exercised in tests/unit/test_loadtest_*.py against a fake ASGI server),
-# this file is tuned for what's actually feasible to run end-to-end here in
-# a reasonable amount of time against the real llama.cpp backend.
+# Day 10 load test config. Now that LlamaCppBackend serializes concurrent
+# generate_stream calls via a lock (see llama_cpp_backend.py -- added after
+# this engine found concurrent requests corrupted the shared model context),
+# the full brief-specified concurrency set [1,2,4,8,16,32] is safe to run for
+# real: no more empty/corrupted completions, just queuing behind the lock.
 base_url: http://127.0.0.1:8000
 model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
 
@@ -12,11 +10,11 @@ prompt: "Name one primary color."
 max_tokens: 16
 tokenizer_repo: null
 
-concurrency_levels: [1, 2, 4]
-arrival_rates_per_second: [1.0, 2.0]
+concurrency_levels: [1, 2, 4, 8, 16, 32]
+arrival_rates_per_second: [1.0, 2.0, 4.0]
 
-warmup_seconds: 2.0
-steady_seconds: 6.0
+warmup_seconds: 1.0
+steady_seconds: 4.0
 cooldown_seconds: 1.0
 
 request_timeout_seconds: 30.0

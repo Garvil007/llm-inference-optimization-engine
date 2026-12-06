@@ -92,9 +92,15 @@ closed-loop concurrency sweeps and open-loop arrival-rate sweeps against the
 Day 4 API, with hardware-aware concurrency clamping, warmup/steady/cooldown
 phases, no retries, and a throughput-vs-p95-latency saturation finding. A
 real run found that concurrent requests to this project's single
-`llama_cpp.server` instance can return empty completions (175/175 at
+`llama_cpp.server` instance could return empty completions (175/175 at
 concurrency 4) or crash (HTTP 500 on direct reproduction) rather than just
 run slower -- a backend concurrency-safety bug, not a performance effect.
-`RunSummary.empty_output_responses` makes this visible in every report so
-`achieved_throughput_requests_per_second` is never read in isolation. See
+Fixed in a same-day follow-up: `LlamaCppBackend.generate_stream`
+(`backends/llama_cpp_backend.py`) now serializes requests to the backend
+via an `asyncio.Lock`, trading backend-level parallelism for correctness.
+A real re-run of the full concurrency matrix `[1,2,4,8,16,32]` against the
+fixed backend showed zero empty-output responses at every level.
+`RunSummary.empty_output_responses` still makes this visible in every
+report so `achieved_throughput_requests_per_second` is never read in
+isolation. See
 docs/load_testing.md.

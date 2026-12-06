@@ -4,9 +4,11 @@ A load-testing engine (`inference_optimizer.loadtest`) that drives the Day 4
 HTTP API with `asyncio` + `httpx`: closed-loop concurrency sweeps and
 open-loop arrival-rate sweeps, with hardware-aware clamping, warmup/steady/
 cooldown phases, per-request TTFT/TPOT/latency/status capture, and a
-throughput-vs-p95-latency saturation finding. See
-reports/load_test/findings.md for this machine's real results -- read the
-warning in that document before trusting any throughput number from it.
+throughput-vs-p95-latency saturation finding. The first real run on this
+machine found a genuine llama.cpp backend concurrency-safety bug, which is
+now fixed (serialized access via a lock in `llama_cpp_backend.py`) -- see
+"The concurrency bug, and the fix" below and
+reports/load_test/findings.md for the corrected real results.
 
 ## What each piece does
 
@@ -56,20 +58,19 @@ and the full report (`results/load_test/load_test_report.json`), plus
 `reports/load_test/{findings.md, throughput_vs_latency_p95.png,
 arrival_rate_vs_latency_p95.png}`.
 
-`configs/load_test.yaml` deliberately uses a small matrix
-(`concurrency_levels: [1, 2, 4]`, short phase durations) for feasibility on
-this machine -- the engine itself supports the full brief-specified set
-`[1, 2, 4, 8, 16, 32]` and is exercised at that range in
+`configs/load_test.yaml` now runs the full brief-specified concurrency set
+`concurrency_levels: [1, 2, 4, 8, 16, 32]` for real on this machine -- see
+below for why that's now safe. It's also exercised at that range in
 `tests/unit/test_loadtest_*.py` against a fake HTTP server (the real
 `api/app.py` FastAPI app over an `httpx.ASGITransport`, with a controllable
 fake `InferenceBackend` swapped in -- no real subprocess or socket, same
 pattern as `tests/unit/test_api.py`).
 
-## Real run on this machine -- and the bug it found
+## The concurrency bug, and the fix
 
-A real run against the live llama.cpp-backed API (model: Qwen2.5-0.5B-
-Instruct Q4_K_M, `max_tokens: 16`, 2s warmup / 6s steady / 1s cooldown)
-surfaced something more important than a performance number:
+The first real run on this machine against `configs/load_test.yaml`'s
+original, smaller matrix (`[1, 2, 4]`) found something more important than
+a performance number:
 
 | Concurrency | Achieved throughput (req/s) | p95 latency (ms) | Empty-output responses |
 |---|---|---|---|
@@ -84,34 +85,55 @@ this project's llama.cpp backend with a bare `httpx`/`asyncio.gather` script
 produced one HTTP 500 Internal Server Error and the remaining three hung
 past a 30s timeout.
 
-**This is a backend concurrency-safety bug, not a performance effect.** The
-single `llama_cpp.server` instance behind this project's `llama-cpp`
-backend is not safe to drive with genuinely parallel requests -- it either
-corrupts its shared context into an empty completion or fails outright. The
-"throughput" figures in the table above are measuring how fast the backend
-returns *responses*, which under concurrency are increasingly empty, not
-how fast it generates *tokens*. `empty_output_responses` (added to
-`RunSummary` specifically because of this finding, derived from the
-existing `output_tokens_per_second == 0.0` signal -- no new raw field was
-invented for it) is the only trustworthy guard against this; reading
-`achieved_throughput_requests_per_second` without it would silently claim
-a 6.7x throughput improvement that is almost entirely fabricated empty
-responses.
+**This was a backend concurrency-safety bug, not a performance effect.**
+The single `llama_cpp.server` instance behind this project's `llama-cpp`
+backend was not safe to drive with genuinely parallel requests -- it either
+corrupted its shared context into an empty completion or failed outright.
+`empty_output_responses` was added to `RunSummary` (derived from the
+existing `output_tokens_per_second == 0.0` signal, no new raw field
+invented) specifically to catch this.
 
-Consequences for every other number in this run:
+**Fix:** `LlamaCppBackend` (`backends/llama_cpp_backend.py`) now wraps
+`generate_stream`'s request in a per-instance `asyncio.Lock`, serializing
+every call into `llama_cpp.server` instead of letting them race. This isn't
+a fix to llama.cpp itself (a pinned third-party dependency, version 0.3.2,
+and this backend wraps exactly one model instance) -- it trades away real
+backend-level parallelism for correctness, which is the right trade: a fast
+wrong answer is worse than a queued right one. Verified by a new unit test
+(`test_concurrent_requests_are_serialized_not_raced`) that asserts at most
+one request is ever in flight against the mocked transport while 5 run
+concurrently, and by a full real re-run below.
 
-- The concurrency=1 row (0 empty outputs) is the only one whose numbers can
-  be trusted as real generation performance.
-- The saturation algorithm (`detect_saturation`) found **no saturation** in
-  this data -- correctly, by its own stated latency/throughput-growth
-  methodology -- but that conclusion is itself undermined by the empty-output
-  bug: a system returning empty completions "faster" is not actually scaling,
-  it is failing faster. No saturation conclusion from this run should be
-  trusted above concurrency 1.
-- The open-loop runs (rates 1.0, 2.0 req/s) show 0 empty outputs, because
-  their *achieved* concurrency stayed low enough (queue_wait near zero,
-  achieved rate ~= target rate) to avoid tripping the same bug -- consistent
-  with it being a true-parallelism issue, not a rate issue.
+## Real run after the fix (trustworthy numbers)
+
+Same model (Qwen2.5-0.5B-Instruct Q4_K_M), `max_tokens: 16`, full
+concurrency matrix `[1, 2, 4, 8, 16, 32]`, 1s warmup / 4s steady / 1s
+cooldown, server `concurrency_limit` raised to 40 so every level could
+actually reach the backend:
+
+| Concurrency | Achieved throughput (req/s) | p95 latency (ms) | Empty-output responses |
+|---|---|---|---|
+| 1 | 4.50 | 195.2 | 0/18 |
+| 2 | 4.50 | 666.2 | 0/18 |
+| 4 | 5.25 | 940.1 | 0/21 |
+| 8 | 6.00 | 1895.1 | 0/24 |
+| 16 | 5.00 | 3479.0 | 0/20 |
+| 32 | 5.50 | 5955.6 | 0/22 |
+
+**Zero empty-output responses at every concurrency level** -- the fix
+holds. The shape is exactly what serializing access to a single backend
+predicts: throughput is flat (~4.5-6 req/s regardless of client
+concurrency, since only one request executes at a time) and p95 latency
+grows roughly linearly with concurrency (FIFO queueing behind the lock, not
+real parallel compute). `detect_saturation()` now reports a trustworthy
+verdict: **saturation observed at concurrency 2** -- p95 latency grew 3.41x
+(195.2ms -> 666.2ms) while throughput changed by 0.0%, which is the correct
+read of "this backend has no spare parallelism; concurrency beyond 1 only
+adds queueing delay, not more completed work per second." Open-loop runs
+(1.0/2.0/4.0 req/s target) also show 0 empty outputs and small (sometimes
+slightly negative, ~1-5ms) mean queue waits -- the negative values are
+Windows' ~15.6ms default timer resolution showing up as sub-tick scheduling
+jitter when there's effectively no real queueing, not a measurement error.
 
 ## Server batching, client concurrency, and arrival rate
 

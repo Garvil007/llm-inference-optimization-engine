@@ -33,6 +33,15 @@ class LlamaCppBackend(InferenceBackend):
         self._client: httpx.AsyncClient | None = None
         self._reader_task: asyncio.Task[None] | None = None
         self._output_tail: list[str] = []
+        self._generation_lock = asyncio.Lock()
+        """Day 10's real load test found that genuinely concurrent requests to
+        llama_cpp.server corrupt its single shared model context -- returning
+        empty completions, or an HTTP 500, instead of a real generation (see
+        docs/load_testing.md). This backend wraps a single model instance, so
+        this lock serializes generate_stream calls rather than let them race;
+        it trades true backend-level parallelism for correctness, which is the
+        right trade here since a fast wrong answer is worse than a queued
+        right one."""
 
     async def start(self) -> None:
         if self._process is not None:
@@ -168,7 +177,7 @@ class LlamaCppBackend(InferenceBackend):
             payload["seed"] = params["seed"]
 
         try:
-            async with self._client.stream(
+            async with self._generation_lock, self._client.stream(
                 "POST", "/v1/chat/completions", json=payload
             ) as response:
                 response.raise_for_status()

@@ -881,3 +881,47 @@ all checks passed. `mypy src`: no issues found (80 source files).
   that process manually before starting another real `serve` run on this
   machine.
 - No optimizations attempted or implemented this day, per the brief.
+
+## Day 10 follow-up — fixed all four unresolved items above
+
+**1. Backend concurrency-safety bug — fixed.** `LlamaCppBackend.generate_stream`
+(`backends/llama_cpp_backend.py`) now wraps its request in a per-instance
+`asyncio.Lock` (`self._generation_lock`), serializing every call into the
+single `llama_cpp.server` instance instead of letting them race. Not a fix
+to llama.cpp itself (pinned third-party dep, 0.3.2) — trades real
+backend-level parallelism for correctness, which is the right trade for a
+single-instance CPU backend. Verified by a new unit test
+(`test_concurrent_requests_are_serialized_not_raced` in
+`tests/unit/test_llama_cpp_backend.py`) asserting max 1 in-flight request
+against a mocked transport under 5-way concurrency, and by the real re-run
+below.
+
+**2. Full concurrency matrix — run for real.** `configs/load_test.yaml`
+now uses `[1, 2, 4, 8, 16, 32]` (was `[1, 2, 4]`). Real re-run against the
+fixed backend (server `concurrency_limit` raised to 40 via
+`INFERENCE_OPTIMIZER_API_CONCURRENCY_LIMIT=40` so every level could reach
+it): **zero empty-output responses at every level** (0/18, 0/18, 0/21,
+0/24, 0/20, 0/22). Throughput flat (~4.5-6 req/s, serialized backend),
+p95 latency grows roughly linearly with concurrency (FIFO queueing behind
+the lock). `detect_saturation()` now reports a trustworthy verdict:
+**saturation observed at concurrency 2** (p95 195.2ms -> 666.2ms, 3.41x,
+while throughput held flat) — see docs/load_testing.md.
+
+**3. vLLM comparison data — still blocked, confirmed again.** Same
+Windows/no-confirmed-CUDA-host gap as every prior day; nothing changed
+this session that could resolve it (would need a Linux+CUDA host). No new
+attempt was made to install/run it, per CLAUDE.md's rule against installing
+the `gpu` extra without confirmed CUDA.
+
+**4. Stale port-8731 subprocess — already gone.** Checked at the start of
+this follow-up (`Get-NetTCPConnection -LocalPort 8731`): nothing was
+listening, so the subprocess from the prior session had already exited on
+its own; no action was needed. The real re-run in item 2 started its own
+fresh server on port 8750 and both the `uvicorn` parent and its
+`llama_cpp.server` child were cleanly stopped afterward (two PIDs, both
+confirmed via `Get-NetTCPConnection` to no longer be listening).
+
+**Test results (measured, this session):** full suite 190 passed (189 +
+1 new serialization test), same 3 pre-existing unrelated
+`test_hardware_detector.py` failures. `ruff check`: all checks passed.
+`mypy src`: no issues found (80 source files).

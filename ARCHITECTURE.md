@@ -577,6 +577,27 @@ findings document's dedicated warning section — see docs/load_testing.md.
 Without it, `achieved_throughput_requests_per_second` alone would present a
 ~6.7x throughput "improvement" that is actually mostly empty responses.
 
+## Day 10 follow-up: the concurrency bug is fixed
+
+`LlamaCppBackend.generate_stream` (`backends/llama_cpp_backend.py`) now
+holds a per-instance `asyncio.Lock` (`self._generation_lock`) around its
+request to `llama_cpp.server`, serializing concurrent calls instead of
+letting them race against the single shared model context. This is a
+backend-layer mitigation, not a fix inside llama.cpp itself (a pinned
+third-party dependency, 0.3.2) — it trades real backend-level parallelism
+for correctness, which is the right trade for a single-instance CPU
+backend: a fast wrong answer is worse than a queued right one. A real
+re-run of the full brief-specified concurrency matrix
+(`[1, 2, 4, 8, 16, 32]`) against the fixed backend showed zero empty-output
+responses at every level, and a trustworthy saturation verdict (observed at
+concurrency 2) — see docs/load_testing.md.
+
+An alternative not taken: running multiple model instances (one per some
+N concurrent requests) instead of serializing. Rejected for now because it
+would multiply VRAM/RAM usage on a 4GB-VRAM machine that already runs a
+4-bit quantized model to fit — serializing costs latency under load, not
+memory, which is the scarcer resource here.
+
 ## Not yet built
 
 Evaluation harness, dashboard, Docker/CI, config recommendation,
@@ -584,7 +605,5 @@ process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
 (which still takes a single repeated prompt), vLLM FP16/INT8/INT4
 quantization runs (blocked on a Linux+CUDA host and, for INT8/INT4, on
-wiring `--quantization` into `vllm_backend.py`'s launch command), a fix for
-the Day 10 llama.cpp concurrency-safety bug (e.g. serializing access to the
-single model context, or running multiple model instances) — scoped to
-later days per the 28-day plan.
+wiring `--quantization` into `vllm_backend.py`'s launch command) — scoped
+to later days per the 28-day plan.

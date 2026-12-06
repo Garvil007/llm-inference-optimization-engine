@@ -1,29 +1,29 @@
 # Day 10: Concurrent Load Testing Findings
 
-Run started at: 2026-12-03T18:00:22.099651+00:00
-
-## WARNING: backend concurrency-safety bug observed
-
-188 otherwise-"successful" request(s) in this run returned zero generated tokens (empty completions) -- see the "Empty-output responses" column above. This was confirmed by direct reproduction outside this engine: sending 4 genuinely concurrent requests to this project's llama.cpp backend produced one HTTP 500 and the rest hung past their timeout. **This is a backend correctness bug under concurrency, not a performance effect** -- the `achieved_throughput_requests_per_second` figures above count these as successful, so they overstate real generation throughput wherever this count is nonzero. See docs/load_testing.md's measurement limitations.
+Run started at: 2026-12-06T23:11:30.941680+00:00
 
 ## Closed-loop: throughput vs. p95 latency
 
 | Concurrency | Achieved throughput (req/s) | p95 latency (ms) | TTFT p50 (ms) | Failure rate | Empty-output responses |
 |---|---|---|---|---|---|
-| 1 | 4.33 | 390.0 | 32.2 | 0.00% | 0/26 |
-| 2 | 16.50 | 127.9 | 61.7 | 0.00% | 13/99 |
-| 4 | 29.17 | 122.0 | n/a | 0.00% | 175/175 |
+| 1 | 4.50 | 195.2 | 25.3 | 0.00% | 0/18 |
+| 2 | 4.50 | 666.2 | 167.2 | 0.00% | 0/18 |
+| 4 | 5.25 | 940.1 | 628.5 | 0.00% | 0/21 |
+| 8 | 6.00 | 1895.1 | 1249.3 | 0.00% | 0/24 |
+| 16 | 5.00 | 3479.0 | 3117.1 | 0.00% | 0/20 |
+| 32 | 5.50 | 5955.6 | 5671.1 | 0.00% | 0/22 |
 
 ## Open-loop: arrival rate vs. p95 latency and queue wait
 
 | Target rate (req/s) | Achieved rate (req/s) | p95 latency (ms) | Mean queue wait (ms) | Failure rate | Empty-output responses |
 |---|---|---|---|---|---|
-| 1.00 | 1.22 | 398.0 | 0.81 | 0.00% | 0/8 |
-| 2.00 | 2.00 | 354.4 | 0.29 | 0.00% | 0/13 |
+| 1.00 | 1.17 | 305.5 | -4.85 | 0.00% | 0/5 |
+| 2.00 | 2.17 | 205.1 | -3.47 | 0.00% | 0/9 |
+| 4.00 | 3.33 | 356.8 | 1.36 | 0.00% | 0/14 |
 
 ## Saturation finding
 
-**Not observed in this run's data.** No transition among tested concurrency levels [1, 2, 4] showed p95 latency growing >= 1.5x with throughput gain < 10% -- not observed in this run's data.
+**Observed at concurrency 2.** p95 latency grew 3.41x (from 195.2ms to 666.2ms) between concurrency 1 and 2, while achieved throughput changed by only 0.0% (4.50 -> 4.50 req/s) -- saturation point.
 
 ## Hardware-aware limits applied
 

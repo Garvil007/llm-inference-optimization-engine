@@ -5,6 +5,7 @@ integration smoke test in tests/integration/test_llama_cpp_smoke.py.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import httpx
@@ -150,3 +151,38 @@ class TestGenerateStream:
         with pytest.raises(BackendConnectionError):
             async for _ in backend.generate_stream("hi"):
                 pass
+
+    @pytest.mark.asyncio
+    async def test_concurrent_requests_are_serialized_not_raced(self, tmp_path: Path) -> None:
+        """Day 10's real load test found genuinely concurrent requests to
+        llama_cpp.server corrupt its shared model context (empty completions,
+        or a 500). The backend's _generation_lock exists specifically to
+        prevent that by serializing generate_stream calls -- this test proves
+        the serialization, not the original third-party bug (which lived in
+        llama_cpp.server, outside this codebase)."""
+        sse_body = (
+            'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n'
+        )
+        in_flight = 0
+        max_in_flight = 0
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal in_flight, max_in_flight
+            in_flight += 1
+            max_in_flight = max(max_in_flight, in_flight)
+            await asyncio.sleep(0.05)
+            in_flight -= 1
+            return httpx.Response(200, content=sse_body)
+
+        backend = LlamaCppBackend(_model_config(tmp_path / "x.gguf"), _backend_config())
+        backend._client = httpx.AsyncClient(  # noqa: SLF001 - test injects transport directly
+            transport=httpx.MockTransport(handler), base_url=backend.base_url
+        )
+
+        async def consume() -> list[str]:
+            return [chunk async for chunk in backend.generate_stream("hi")]
+
+        results = await asyncio.gather(*(consume() for _ in range(5)))
+
+        assert max_in_flight == 1
+        assert all(chunks == ["ok"] for chunks in results)
