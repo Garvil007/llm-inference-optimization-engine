@@ -1,0 +1,83 @@
+# Day 11 batching benchmark matrix config. Fields match BatchingMatrixConfig
+# (src/inference_optimizer/batching/config.py); see docs/batching.md.
+#
+# Shared fields below apply identically to every experiment -- same sampled
+# low-concurrency workload, same fixed saturation prompt, same concurrency
+# sweep -- so only each experiment's batching knobs vary.
+
+workload_path: data/workloads/prompts_v1.jsonl
+low_concurrency_sample_count: 4
+sample_seed: 0
+categories: null
+input_length_targets: null
+low_concurrency_warmup_count: 1
+low_concurrency_repeats: 2
+tokenizer_repo: null
+max_tokens_override: 16
+
+saturation_prompt: "Name one primary color."
+concurrency_levels: [1, 2, 4, 8]
+saturation_warmup_seconds: 1.0
+saturation_steady_seconds: 3.0
+saturation_cooldown_seconds: 1.0
+request_timeout_seconds: 30.0
+
+p95_latency_constraint_ms: 5000.0
+
+output_dir: results/batching
+profiling_interval_seconds: 0.5
+
+experiments:
+  # llama.cpp's own default n_batch/n_ubatch (512/512) -- baseline point.
+  - id: llama_cpp_default
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      llama.cpp defaults (n_batch=512, n_ubatch=512). No continuous batching
+      or parallel-slot setting is available in this pinned server version
+      (llama_cpp_python 0.3.2, verified via ModelSettings' field signature
+      this session) -- see docs/batching.md.
+    llama_cpp_batching:
+      n_batch: 512
+      n_ubatch: 512
+
+  # Smaller prompt-processing batch -- tests whether reducing n_batch/n_ubatch
+  # changes single-request latency or saturated throughput on this CPU.
+  - id: llama_cpp_small_batch
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Smaller batch sizes (n_batch=128, n_ubatch=64) than the llama.cpp
+      default -- smaller batches can lower prompt-processing latency on a
+      CPU-bound host at the cost of per-token throughput.
+    llama_cpp_batching:
+      n_batch: 128
+      n_ubatch: 64
+
+  # Larger prompt-processing batch, within this model's 2048-token context.
+  - id: llama_cpp_large_batch
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Larger batch sizes (n_batch=1024, n_ubatch=1024) than the llama.cpp
+      default.
+    llama_cpp_batching:
+      n_batch: 1024
+      n_ubatch: 1024
+
+  # vLLM entry kept for interface completeness -- expected "unavailable" on
+  # this Windows/no-confirmed-CUDA-host machine (same gate since Day 3). Its
+  # batching knobs are wired into vllm_backend.py's launch command for a
+  # future Linux+CUDA host, never assumed equivalent to llama.cpp's above.
+  - id: vllm_default_scheduling
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: vllm
+    description: >
+      vLLM with max_num_seqs=8/max_num_batched_tokens=2048/chunked prefill
+      enabled -- vLLM's actual continuous-batching scheduler parameters, not
+      comparable to llama.cpp's n_batch/n_ubatch even though both are
+      colloquially "batch size".
+    vllm_batching:
+      max_num_seqs: 8
+      max_num_batched_tokens: 2048
+      enable_chunked_prefill: true

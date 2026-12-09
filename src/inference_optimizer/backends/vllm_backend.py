@@ -65,6 +65,14 @@ class VLLMBackend(InferenceBackend):
                 "on a Linux host with a matching CUDA toolkit."
             ) from exc
 
+    @property
+    def output_tail(self) -> list[str]:
+        """Last 200 lines of the subprocess's stdout/stderr (merged) -- same
+        validation hook as LlamaCppBackend.output_tail. Unused on this Windows
+        machine since start() always raises before a process exists; kept for
+        a future Linux+CUDA host."""
+        return list(self._output_tail)
+
     async def start(self) -> None:
         if self._process is not None:
             return
@@ -90,6 +98,18 @@ class VLLMBackend(InferenceBackend):
             "--max-model-len",
             str(self._model_config.context_limit),
         ]
+        batching = self._backend_config.vllm_batching
+        if batching is not None:
+            if batching.max_num_seqs is not None:
+                command += ["--max-num-seqs", str(batching.max_num_seqs)]
+            if batching.max_num_batched_tokens is not None:
+                command += ["--max-num-batched-tokens", str(batching.max_num_batched_tokens)]
+            if batching.enable_chunked_prefill is not None:
+                command.append(
+                    "--enable-chunked-prefill"
+                    if batching.enable_chunked_prefill
+                    else "--no-enable-chunked-prefill"
+                )
         logger.info("vllm_backend_starting", command=" ".join(command))
 
         self._process = await asyncio.create_subprocess_exec(

@@ -13,7 +13,7 @@ from inference_optimizer.baseline.models import (
     SoftwareVersions,
 )
 from inference_optimizer.baseline.resources import sample_memory
-from inference_optimizer.baseline.runner import run_baseline
+from inference_optimizer.baseline.runner import run_baseline, run_one_against_backend
 
 __all__ = [
     "BaselineConfig",
@@ -26,4 +26,5 @@ __all__ = [
     "SoftwareVersions",
     "sample_memory",
     "run_baseline",
+    "run_one_against_backend",
 ]

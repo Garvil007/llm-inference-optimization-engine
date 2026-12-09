@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 10)
+## Current architecture (Day 11)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -103,4 +103,28 @@ fixed backend showed zero empty-output responses at every level.
 `RunSummary.empty_output_responses` still makes this visible in every
 report so `achieved_throughput_requests_per_second` is never read in
 isolation. See
-docs/load_testing.md.
+docs/load_testing.md. Day 11 adds a batching benchmarking framework
+(`batching/`, `python -m inference_optimizer batching-benchmark --config
+configs/batching_matrix.yaml`): per batching configuration it measures
+low-concurrency latency (direct `generate_stream()`, no HTTP) and
+saturated throughput (a real Day 10-style concurrency sweep against the
+Day 4 API, in-process via `httpx.ASGITransport`) separately, validates
+configured params against the real server's own startup log, and writes
+a comparison table, findings document, and tradeoff plot.
+`BackendConfig` gained `llama_cpp_batching`/`vllm_batching`
+(`LlamaCppBatchingConfig`: `n_batch`/`n_ubatch`/`n_threads_batch` --
+verified this session to be the only batching fields pinned
+`llama_cpp.server` 0.3.2 accepts; it has no parallel-slot/continuous-
+batching setting at all, and `LlamaCppBackend` already serializes every
+request via Day 10's lock regardless. `VLLMBatchingConfig`:
+`max_num_seqs`/`max_num_batched_tokens`/`enable_chunked_prefill`, wired
+into `vllm_backend.py` but untestable -- same Windows/no-CUDA-host gap).
+**A real run surfaced a pre-existing Day 4/10 measurement gap**: Starlette's
+`StreamingResponse` withholds HTTP headers until its first body chunk is
+ready, so the saturation phase's `ttft_ms`/`latency_ms` (from
+`benchmark/client.py`'s `_consume_sse_stream`, reused by
+`loadtest/request.py`) measure only the near-instant post-TTFT relay, not
+real generation time -- documented, not silently trusted, and left
+unfixed this day (a cross-cutting change that would also alter Day 10's
+historical numbers). `achieved_throughput_requests_per_second` and the
+low-concurrency phase's TTFT/latency are unaffected. See docs/batching.md.

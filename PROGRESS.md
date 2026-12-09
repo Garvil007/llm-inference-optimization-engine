@@ -925,3 +925,107 @@ confirmed via `Get-NetTCPConnection` to no longer be listening).
 1 new serialization test), same 3 pre-existing unrelated
 `test_hardware_detector.py` failures. `ruff check`: all checks passed.
 `mypy src`: no issues found (80 source files).
+
+## Day 11 — inference batching investigation and framework
+
+Added `batching/` (`config.py`, `models.py`, `validation.py`, `runner.py`,
+`comparison.py`, `findings.py`, `plots.py`, `persistence.py`) and
+`LlamaCppBatchingConfig`/`VLLMBatchingConfig` on `BackendConfig`
+(`backends/models.py`), wired into each backend's launch command. New CLI
+command `batching-benchmark`. See docs/batching.md for the full writeup;
+summary of what was actually investigated/built, per the brief's 8
+requirements:
+
+1. **Backend-specific batching config interface** — done
+   (`LlamaCppBatchingConfig`/`VLLMBatchingConfig`).
+2. **vLLM scheduling experiments where available** — `max_num_seqs`/
+   `max_num_batched_tokens`/`enable_chunked_prefill` wired into
+   `vllm_backend.py`'s launch command; one matrix entry configured.
+   Reports `unavailable` on this Windows/no-CUDA-host machine, same gate
+   as every prior day — never fabricated.
+3. **llama.cpp batch/parallel-slot settings** — `n_batch`/`n_ubatch`/
+   `n_threads_batch` wired. **Found this session, by inspecting
+   `llama_cpp.server.settings.ModelSettings`'s actual field signature
+   (pinned 0.3.2):** this server build has no `n_parallel`/slots setting
+   and no continuous-batching toggle at all. Not assumed/faked — the
+   config interface simply doesn't expose a field for it, and
+   docs/batching.md explains why (also moot: `LlamaCppBackend` already
+   serializes every request via the Day 10 lock).
+4. **Separate low-concurrency/saturated measurement** — done: phase 1
+   drives `backend.generate_stream()` directly (no HTTP); phase 2 runs a
+   real closed-loop concurrency sweep against the actual Day 4 API
+   in-process over `httpx.ASGITransport` (reusing Day 10's
+   `run_closed_loop` unmodified).
+5. **Validation configs reach the server** — `batching/validation.py`
+   greps the real `llama_cpp.server` startup log for `n_batch`/`n_ubatch`
+   confirmation lines (verified by hand this session: this server version
+   DOES log `n_batch`/`n_ubatch` at startup but does NOT log
+   `n_threads_batch` at all) and reports per-field matched/not-matched/
+   not-checkable, never assuming success. A real run confirmed all three
+   llama.cpp experiments' `n_batch`/`n_ubatch` actually reached the
+   server.
+6. **Experiment summaries with throughput/p95/TTFT/peak memory** — done:
+   `comparison.csv` (saturation phase, one row per concurrency level) +
+   a separate low-concurrency table in `findings.md`, both backed by a
+   full raw `results/batching/batching_matrix_report.json`.
+7. **OOM/unsupported failure handling** — a backend that fails to start
+   is recorded `"unavailable"` with the real exception message before
+   either measurement phase runs (exercised for real by the vLLM entry);
+   a backend that completes phase 1 but fails phase 2 keeps the
+   low-concurrency result and records `saturation_unavailable_reason`
+   separately rather than discarding it. No real OOM was triggered on
+   this machine's 3-config CPU matrix to exercise that second path for
+   real.
+8. **Tradeoff visualization** — `throughput_vs_latency_by_config.png`
+   (one line per config across its concurrency sweep).
+
+**Real run on this machine** (`configs/batching_matrix.yaml`: llama.cpp
+n_batch/n_ubatch at 128/64, 512/512 default, 1024/1024, plus one vLLM
+entry): all three llama.cpp experiments completed both phases; vLLM
+reported unavailable as expected. Low-concurrency TTFT p50 ranged
+~910-1110ms across the three configs (no clear monotonic trend at this
+sample size — 4 prompts x 2 repeats per config, CPU-only, 0.5B Q4_K_M
+model).
+
+**Significant finding, discovered while building this (not fabricated,
+not assumed): the saturation phase's `ttft_ms`/`latency_ms` numbers are
+systematically wrong — too small by roughly the full generation time.**
+Traced by hand: `/generate/stream` is a Starlette `StreamingResponse`,
+which withholds HTTP headers until its body generator's first chunk is
+ready, so `httpx`'s `client.stream(...)` context-manager entry blocks for
+the *entire* real TTFT -- but `_consume_sse_stream` (`benchmark/client.py`,
+reused by `loadtest/request.py` for every saturation request, originally
+written for Day 4/10) starts its own `start_perf` clock sample only
+*after* that point, so the dominant real cost happens entirely before
+either internal clock starts ticking. This is a **pre-existing gap in
+Day 4/10's code**, not introduced by this day's work, and is out of this
+day's scope to fix — documented prominently in every generated findings
+document and in docs/batching.md rather than silently presented as
+accurate. `achieved_throughput_requests_per_second` is unaffected (a
+request count over wall-clock time, not these clock samples); the
+low-concurrency phase's TTFT/latency are also unaffected (no HTTP/SSE
+layer at all).
+
+Added `tests/unit/test_batching_validation.py` and
+`test_batching_findings.py` (pure-logic, no subprocess).
+
+**Test results (measured, this session):** full suite 202 passed (193 +
+9 new), same 3 pre-existing unrelated `test_hardware_detector.py`
+failures (this machine has a real GPU; those tests assume none).
+`ruff check src tests`: all checks passed. `mypy src`: no issues found
+(89 source files).
+
+**Unresolved / deferred:**
+- The saturation-phase TTFT/latency measurement gap above is diagnosed,
+  not fixed — fixing `_consume_sse_stream`/`loadtest/request.py` to
+  measure from `issued_at_perf` (captured before `client.stream()` is
+  entered) instead of its own internal clock would also change Day 10's
+  historical numbers and is a cross-cutting change outside this day's
+  scope.
+- No real OOM/unsupported-after-startup case to exercise
+  `saturation_unavailable_reason` for real on this machine.
+- No vLLM comparison data — same Windows/no-CUDA-host gap as every prior
+  day.
+- `n_threads_batch`'s effect could not be validated against server
+  output at all (this llama_cpp.server build never logs it), only that
+  the flag was passed on the command line.

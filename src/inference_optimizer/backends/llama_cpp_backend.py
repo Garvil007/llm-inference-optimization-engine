@@ -43,6 +43,14 @@ class LlamaCppBackend(InferenceBackend):
         right trade here since a fast wrong answer is worse than a queued
         right one."""
 
+    @property
+    def output_tail(self) -> list[str]:
+        """Last 200 lines of the subprocess's stdout/stderr (merged) -- lets
+        callers (see batching/validation.py) confirm a launch flag like
+        `--n_batch` actually reached the server, by grepping the startup log
+        llama.cpp itself prints, rather than trusting the command line alone."""
+        return list(self._output_tail)
+
     async def start(self) -> None:
         if self._process is not None:
             return  # already started
@@ -72,6 +80,14 @@ class LlamaCppBackend(InferenceBackend):
             "--n_ctx",
             str(self._model_config.context_limit),
         ]
+        batching = self._backend_config.llama_cpp_batching
+        if batching is not None:
+            if batching.n_batch is not None:
+                command += ["--n_batch", str(batching.n_batch)]
+            if batching.n_ubatch is not None:
+                command += ["--n_ubatch", str(batching.n_ubatch)]
+            if batching.n_threads_batch is not None:
+                command += ["--n_threads_batch", str(batching.n_threads_batch)]
         logger.info("llama_cpp_backend_starting", command=" ".join(command))
 
         self._process = await asyncio.create_subprocess_exec(

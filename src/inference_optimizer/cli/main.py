@@ -556,6 +556,92 @@ async def _run_load_test_command(
         typer.echo(f"Plot ({field_name}): {path}")
 
 
+@app.command("batching-benchmark")
+def batching_benchmark(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/batching_matrix.yaml"), help="Batching matrix config YAML."
+    ),
+    reports_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/batching"), help="Where to write the comparison table/plot/findings."
+    ),
+) -> None:
+    """Run the Day 11 batching benchmark matrix: for each configured
+    backend-specific batching configuration, measure low-concurrency latency
+    directly against the backend and saturated throughput via a real HTTP
+    concurrency sweep against the Day 4 API, with validation against the
+    server's own startup log and a best-config finding under a p95 latency
+    constraint. See docs/batching.md.
+    """
+    asyncio.run(_run_batching_benchmark_command(config, reports_dir))
+
+
+async def _run_batching_benchmark_command(config_path: Path, reports_dir: Path) -> None:
+    from inference_optimizer.batching import (
+        load_batching_matrix,
+        run_batching_matrix,
+        write_comparison_csv,
+        write_findings_markdown,
+        write_report_json,
+    )
+
+    try:
+        matrix_config = load_batching_matrix(config_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load batching matrix config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    report = await run_batching_matrix(matrix_config)
+
+    matrix_config.output_dir.mkdir(parents=True, exist_ok=True)
+    report_json_path = write_report_json(
+        report, matrix_config.output_dir / "batching_matrix_report.json"
+    )
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = write_comparison_csv(report.comparison_rows, reports_dir / "comparison.csv")
+    findings_path = write_findings_markdown(report, reports_dir / "findings.md")
+
+    plot_path = None
+    try:
+        from inference_optimizer.batching.plots import generate_tradeoff_plot
+
+        plot_path = generate_tradeoff_plot(report.comparison_rows, reports_dir)
+    except ImportError:
+        logger.info("batching_plot_skipped_matplotlib_not_installed")
+
+    for result in report.results:
+        status_detail = (
+            "completed"
+            if result.status == "completed"
+            else f"{result.status}: {result.unavailable_reason}"
+        )
+        typer.echo(f"{result.spec.id} ({result.spec.backend_type}): {status_detail}")
+        if result.saturation_unavailable_reason:
+            typer.echo(
+                f"  saturation phase unavailable: {result.saturation_unavailable_reason}",
+                err=True,
+            )
+
+    if report.best_config is not None:
+        best = report.best_config
+        typer.echo(
+            f"Best observed config: {best.experiment_id} at concurrency {best.concurrency} "
+            f"({best.achieved_throughput_requests_per_second:.3f} req/s, "
+            f"p95={best.latency_ms_p95} ms). Scope: see findings.md."
+        )
+    else:
+        typer.echo(
+            f"No config met the p95 latency constraint "
+            f"({matrix_config.p95_latency_constraint_ms:.0f} ms) with zero failures."
+        )
+
+    typer.echo(f"Full report JSON: {report_json_path}")
+    typer.echo(f"Comparison table: {csv_path}")
+    typer.echo(f"Findings document: {findings_path}")
+    if plot_path:
+        typer.echo(f"Tradeoff plot: {plot_path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

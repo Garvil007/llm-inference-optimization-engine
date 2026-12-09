@@ -9,7 +9,9 @@ from inference_optimizer.backends.models import (
     GenerationParams,
     GenerationResult,
     HealthStatus,
+    LlamaCppBatchingConfig,
     ModelConfig,
+    VLLMBatchingConfig,
 )
 from inference_optimizer.backends.registry import create_backend
 
@@ -19,7 +21,9 @@ __all__ = [
     "GenerationParams",
     "GenerationResult",
     "HealthStatus",
+    "LlamaCppBatchingConfig",
     "ModelConfig",
+    "VLLMBatchingConfig",
     "create_backend",
     "load_model_config",
 ]

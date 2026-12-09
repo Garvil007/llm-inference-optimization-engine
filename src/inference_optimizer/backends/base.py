@@ -36,6 +36,13 @@ class InferenceBackend(ABC):
         return self._backend_config
 
     @property
+    def output_tail(self) -> list[str]:
+        """Last lines of the backend subprocess's stdout/stderr, if any --
+        default empty; concrete backends that launch a subprocess (both of
+        today's: llama.cpp and vLLM) override this with their captured tail."""
+        return []
+
+    @property
     def base_url(self) -> str:
         return f"http://{self._backend_config.host}:{self._backend_config.port}"
 

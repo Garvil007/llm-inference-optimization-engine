@@ -598,9 +598,63 @@ would multiply VRAM/RAM usage on a 4GB-VRAM machine that already runs a
 4-bit quantized model to fit — serializing costs latency under load, not
 memory, which is the scarcer resource here.
 
+## Day 11: inference batching
+
+`batching/` (`config.py`, `models.py`, `validation.py`, `runner.py`,
+`comparison.py`, `findings.py`, `plots.py`, `persistence.py`, CLI command
+`batching-benchmark`) measures low-concurrency latency and saturated
+throughput *separately* per batching configuration. `BackendConfig` gained
+two optional nested configs, each wired into its backend's launch command:
+`LlamaCppBatchingConfig` (`n_batch`, `n_ubatch`, `n_threads_batch` — the
+only batching-relevant fields `llama_cpp.server` 0.3.2 actually accepts,
+confirmed by inspecting `ModelSettings`' field signature directly; this
+server build has no `n_parallel`/slots setting and no continuous-batching
+toggle at all, which is also moot given `LlamaCppBackend`'s Day 10
+serialization lock) and `VLLMBatchingConfig` (`max_num_seqs`,
+`max_num_batched_tokens`, `enable_chunked_prefill` — vLLM's real
+continuous-batching scheduler parameters, untestable on this Windows
+machine, same gate as every prior day). The two are never treated as
+equivalent.
+
+Each experiment starts ONE backend instance and measures two different
+things against it without restarting: (1) `backend.generate_stream()`
+driven directly and sequentially (no HTTP) for low-concurrency latency,
+reusing `baseline.runner.run_one_against_backend` (promoted from private to
+public this day so both modules share it); (2) a real closed-loop
+concurrency sweep (Day 10's `run_closed_loop`, unmodified) against the
+actual Day 4 FastAPI app, driven in-process via `httpx.ASGITransport` so no
+extra port is bound and the admission-control layer, backend lock, and
+real request path are all exercised exactly as a live `serve` deployment
+would. `batching/validation.py` confirms configured `n_batch`/`n_ubatch`
+values by grepping the real server's own startup log (verified this
+session: this server logs those two fields but never `n_threads_batch`) —
+never assumes a launch flag took effect.
+
+**A real run surfaced a pre-existing, previously-unnoticed measurement gap
+in Day 4/10's shared SSE-timing code** (`benchmark/client.py`'s
+`_consume_sse_stream`, reused by `loadtest/request.py`): because
+`/generate/stream` is a Starlette `StreamingResponse` that withholds HTTP
+headers until its body generator's first chunk is ready, `httpx`'s
+`client.stream(...)` context-entry absorbs the *entire* real time-to-first-
+token before `_consume_sse_stream`'s own clock starts — so every
+saturation-phase `ttft_ms`/`latency_ms` measures only the (near-instant)
+relay of an already-generated response, not real generation time.
+`achieved_throughput_requests_per_second` (a request count over wall-clock
+time) and the low-concurrency phase (no HTTP/SSE layer) are both
+unaffected. This is documented prominently in every generated findings
+document rather than silently presented as accurate, and is left unfixed
+this day — fixing it would retroactively change Day 10's historical
+numbers too, a cross-cutting change outside this day's scope. See
+docs/batching.md.
+
 ## Not yet built
 
-Evaluation harness, dashboard, Docker/CI, config recommendation,
+The Day 11 saturation-phase SSE-timing measurement gap described above
+(fix would need to move `_consume_sse_stream`'s clock start to before
+`client.stream()` is entered, in both `benchmark/client.py` and
+`loadtest/request.py`), a real OOM/unsupported-after-startup case to
+exercise `batching/runner.py`'s `saturation_unavailable_reason` path for
+real, evaluation harness, dashboard, Docker/CI, config recommendation,
 process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
 (which still takes a single repeated prompt), vLLM FP16/INT8/INT4

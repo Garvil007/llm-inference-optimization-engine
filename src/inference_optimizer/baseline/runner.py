@@ -77,7 +77,7 @@ _CSV_FIELDNAMES = [
 ]
 
 
-async def _run_one_against_backend(
+async def run_one_against_backend(
     backend: InferenceBackend,
     token_counter: TokenCounter | None,
     index: int,
@@ -285,7 +285,7 @@ async def run_baseline(
             if not prompts:
                 break
             warmup_prompt = prompts[warmup_index % len(prompts)]
-            await _run_one_against_backend(
+            await run_one_against_backend(
                 backend, resolved_token_counter, warmup_index, True, warmup_prompt, **params
             )
 
@@ -297,7 +297,7 @@ async def run_baseline(
             wall_start = time.perf_counter()
             observations: list[RequestObservation] = []
             for request_index, prompt in enumerate(prompts):
-                observation = await _run_one_against_backend(
+                observation = await run_one_against_backend(
                     backend, resolved_token_counter, request_index, False, prompt, **params
                 )
                 observations.append(observation)
