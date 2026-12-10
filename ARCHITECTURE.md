@@ -708,12 +708,69 @@ model/output scale. Reported as measured, not generalized beyond this
 exact backend/model/scale. See docs/context_length.md for full numbers and
 interpretation.
 
+## Day 13: automated bottleneck diagnostic engine
+
+`diagnostics/` (`models.py`, `evidence.py`, `rules.py`, `engine.py`,
+`persistence.py`, CLI command `diagnose`) is a read-only analysis layer:
+it never launches a benchmark itself, only reads what Days 6/9/10/11/12's
+commands already wrote under `results/`.
+
+`evidence.py` builds one `RunEvidence` per run/row from each source's own
+real report schema (`BaselineReport`, `LoadTestReport`,
+`BatchingMatrixReport`, `ContextLengthMatrixReport`) — a one-way flattening
+into a common shape, never a re-estimate of a metric those days didn't
+already produce. The one exception: where a run has a Day 8 resource
+profile, `evidence.py` aggregates mean/max CPU and GPU numbers directly
+from that run's `*_resource_samples.csv`, since the report JSON itself
+only stores the profiler's own sampling overhead
+(`profiler/models.py`'s `OverheadSummary`), not usage aggregates — this is
+new computation over existing raw samples, not a new measurement.
+
+`rules.py` holds nine pure, deterministic functions (one per category:
+memory capacity pressure, GPU compute saturation, CPU-bound processing,
+prefill-/decode-heavy workload, excessive queueing, low batching
+efficiency, throughput saturation, network/client overhead), each with
+named, commented threshold constants. Every rule's `status` is one of
+`detected`/`not_detected`/`inconclusive` — `not_detected` is a real
+conclusion, `inconclusive` is reserved for missing or unmeasurable
+evidence, never interchanged. `confidence` is only set when detected and
+always requires a second corroborating signal to reach
+`moderate`/`strong`, never a bare utilization number alone (the task's
+explicit anti-fabrication requirement). Every diagnosis cites
+`EvidenceRef`s and `supporting_run_ids` back to the exact source artifact,
+and `recommended_experiments` names a follow-up measurement, never a
+configuration change — diagnosis stays separate from configuration
+optimization by construction.
+
+`engine.py` has no diagnostic logic of its own; it only sequences
+`rules.ALL_RULES` over the loaded evidence into a `DiagnosticReport`.
+
+**Run against this project's own real `results/` directory** (35 evidence
+rows across all five sources), the engine independently re-derives this
+project's already-documented findings without being told them:
+`decode_heavy_workload` detected/strong (all 10 context-length runs,
+matching Day 12's 91-94% decode-dominance finding), `cpu_bound_processing`
+detected/moderate (23 runs combine system CPU >= 60% with GPU utilization
+< 40%, consistent with this CPU-only llama.cpp deployment),
+`excessive_queueing`/`low_batching_efficiency`/`throughput_saturation` all
+detected/strong (from the Day 10/11 concurrency sweeps — p95 latency grew
+~30x from concurrency 1 to 32 while throughput grew only ~1.2x),
+`memory_capacity_pressure`/`gpu_compute_saturation` both not_detected
+(peak VRAM usage never exceeded ~18% of the 4096 MiB GPU),
+`prefill_heavy_workload` not_detected, and `network_client_overhead`
+always inconclusive by design — this project's load tests run over an
+in-process ASGI transport with no real network hop to measure, and Day
+11's StreamingResponse header-withholding finding further muddies even
+that in-process signal, so the rule reports inconclusive rather than
+inventing a network/server split. See docs/diagnostics.md for the full
+table and rationale.
+
 ## Not yet built
 
 A real run confirming the
 prefill-dominates-past-~1300-input-tokens-per-output-token extrapolation
 at larger scales (within this model's native 32768-token window, but past
-this day's ~4096 scope); a cache-capacity sweep beyond the single 1 MiB
+Day 12's ~4096 scope); a cache-capacity sweep beyond the single 1 MiB
 vs. 2 GiB comparison; vLLM context-length/KV-cache comparison data
 (blocked on a Linux+CUDA host, same gate as every prior day); the Day 11
 saturation-phase SSE-timing measurement gap (fix would need to move
@@ -722,7 +779,9 @@ entered, in both `benchmark/client.py` and `loadtest/request.py`, which
 also still underestimates this day's throughput-phase TTFT/latency); a
 real OOM/unsupported-after-startup case to exercise
 `batching/runner.py`'s `saturation_unavailable_reason` path for real;
-evaluation harness, dashboard, Docker/CI, config recommendation,
+a real out-of-process network-hop measurement to move Day 13's
+`network_client_overhead` rule past `inconclusive`; evaluation harness,
+dashboard, Docker/CI, config recommendation,
 process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
 (which still takes a single repeated prompt), vLLM FP16/INT8/INT4

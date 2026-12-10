@@ -1,0 +1,627 @@
+{
+  "generated_at": "2026-12-10T17:30:55.295886+00:00",
+  "results_dir": "results",
+  "evidence_run_count": 35,
+  "evidence_sources": [
+    "baseline:43617881-5053-492f-8fb0-559db059660c",
+    "baseline:e97d386c-24bd-4d9b-a444-ea8ff5450cf9",
+    "batching:batching:llama_cpp_default:concurrency_1",
+    "batching:batching:llama_cpp_default:concurrency_2",
+    "batching:batching:llama_cpp_default:concurrency_4",
+    "batching:batching:llama_cpp_default:concurrency_8",
+    "batching:batching:llama_cpp_large_batch:concurrency_1",
+    "batching:batching:llama_cpp_large_batch:concurrency_2",
+    "batching:batching:llama_cpp_large_batch:concurrency_4",
+    "batching:batching:llama_cpp_large_batch:concurrency_8",
+    "batching:batching:llama_cpp_small_batch:concurrency_1",
+    "batching:batching:llama_cpp_small_batch:concurrency_2",
+    "batching:batching:llama_cpp_small_batch:concurrency_4",
+    "batching:batching:llama_cpp_small_batch:concurrency_8",
+    "context_length:context_length:cache_disabled_repeated",
+    "context_length:context_length:cache_disabled_unique",
+    "context_length:context_length:cache_enabled_repeated",
+    "context_length:context_length:cache_enabled_shared_prefix",
+    "context_length:context_length:cache_small_capacity_shared_prefix",
+    "context_length:context_length:ctx_1024",
+    "context_length:context_length:ctx_128",
+    "context_length:context_length:ctx_2048",
+    "context_length:context_length:ctx_4096",
+    "context_length:context_length:ctx_512",
+    "load_test:load_test:arrival_rate_1.0",
+    "load_test:load_test:arrival_rate_2.0",
+    "load_test:load_test:arrival_rate_4.0",
+    "load_test:load_test:concurrency_1",
+    "load_test:load_test:concurrency_16",
+    "load_test:load_test:concurrency_2",
+    "load_test:load_test:concurrency_32",
+    "load_test:load_test:concurrency_4",
+    "load_test:load_test:concurrency_8",
+    "quantization:77a20805-1862-4ba4-a013-a9362cdca06c",
+    "quantization:cc2f59a2-b9dc-4bc5-a6c4-ea174cdd4d77"
+  ],
+  "diagnoses": [
+    {
+      "category": "memory_capacity_pressure",
+      "rule_id": "memory_capacity_pressure.v1",
+      "status": "not_detected",
+      "confidence": null,
+      "summary": "Highest observed peak-VRAM-used/VRAM-total ratio was 12.3% (run e97d386c-24bd-4d9b-a444-ea8ff5450cf9), below the 80% pressure threshold across all evidence.",
+      "evidence": [
+        {
+          "run_id": "e97d386c-24bd-4d9b-a444-ea8ff5450cf9",
+          "source_path": "results\\baseline\\baseline_20261129T200130Z_report.json",
+          "metric": "gpu_memory_used_mb_max_over_vram_total_mb",
+          "value": 0.12265625
+        }
+      ],
+      "supporting_run_ids": [
+        "e97d386c-24bd-4d9b-a444-ea8ff5450cf9"
+      ],
+      "recommended_experiments": []
+    },
+    {
+      "category": "gpu_compute_saturation",
+      "rule_id": "gpu_compute_saturation.v1",
+      "status": "not_detected",
+      "confidence": null,
+      "summary": "Highest observed mean GPU utilization was 36.5% (run context_length:ctx_128), below the 75% saturation threshold.",
+      "evidence": [
+        {
+          "run_id": "context_length:ctx_128",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 36.470588235294116
+        }
+      ],
+      "supporting_run_ids": [
+        "context_length:ctx_128"
+      ],
+      "recommended_experiments": []
+    },
+    {
+      "category": "cpu_bound_processing",
+      "rule_id": "cpu_bound_processing.v1",
+      "status": "detected",
+      "confidence": "moderate",
+      "summary": "23 run(s) combined system CPU usage >= 60% with GPU utilization below 40% -- consistent with this project's CPU-only llama.cpp deployment on a 4 GB-VRAM laptop GPU (see CLAUDE.md's hardware ground truth) doing the actual generation work on CPU cores.",
+      "evidence": [
+        {
+          "run_id": "e97d386c-24bd-4d9b-a444-ea8ff5450cf9",
+          "source_path": "results\\baseline\\baseline_20261129T200130Z_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 85.67087912087912
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 82.5
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 82.5
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 82.5
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 82.5
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.19774436090225
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.19774436090225
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.19774436090225
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.19774436090225
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.69793103448276
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.69793103448276
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.69793103448276
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 89.69793103448276
+        },
+        {
+          "run_id": "context_length:ctx_1024",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 68.44000000000001
+        },
+        {
+          "run_id": "context_length:ctx_2048",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 72.1375
+        },
+        {
+          "run_id": "context_length:ctx_4096",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 84.78129032258065
+        },
+        {
+          "run_id": "context_length:cache_disabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 74.78181818181818
+        },
+        {
+          "run_id": "context_length:cache_enabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 64.11777777777777
+        },
+        {
+          "run_id": "context_length:cache_disabled_unique",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 62.33103448275862
+        },
+        {
+          "run_id": "context_length:cache_enabled_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 61.582608695652176
+        },
+        {
+          "run_id": "context_length:cache_small_capacity_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 71.18235294117648
+        },
+        {
+          "run_id": "cc2f59a2-b9dc-4bc5-a6c4-ea174cdd4d77",
+          "source_path": "results\\quantization\\llama_cpp_q4_k_m\\baseline_20261202T054429Z_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 69.90272108843538
+        },
+        {
+          "run_id": "77a20805-1862-4ba4-a013-a9362cdca06c",
+          "source_path": "results\\quantization\\llama_cpp_q8_0\\baseline_20261202T054552Z_report.json",
+          "metric": "system_cpu_percent_mean",
+          "value": 70.80359281437126
+        },
+        {
+          "run_id": "e97d386c-24bd-4d9b-a444-ea8ff5450cf9",
+          "source_path": "results\\baseline\\baseline_20261129T200130Z_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.5054945054945055
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.8333333333333335
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.8333333333333335
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.8333333333333335
+        },
+        {
+          "run_id": "batching:llama_cpp_default:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.8333333333333335
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 14.06766917293233
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 14.06766917293233
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 14.06766917293233
+        },
+        {
+          "run_id": "batching:llama_cpp_small_batch:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 14.06766917293233
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_1",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 11.137931034482758
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_2",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 11.137931034482758
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_4",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 11.137931034482758
+        },
+        {
+          "run_id": "batching:llama_cpp_large_batch:concurrency_8",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 11.137931034482758
+        },
+        {
+          "run_id": "context_length:ctx_1024",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 35.215384615384615
+        },
+        {
+          "run_id": "context_length:ctx_2048",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 36.3625
+        },
+        {
+          "run_id": "context_length:ctx_4096",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 16.251612903225805
+        },
+        {
+          "run_id": "context_length:cache_disabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 17.181818181818183
+        },
+        {
+          "run_id": "context_length:cache_enabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 15.466666666666667
+        },
+        {
+          "run_id": "context_length:cache_disabled_unique",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 4.948275862068965
+        },
+        {
+          "run_id": "context_length:cache_enabled_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 5.5
+        },
+        {
+          "run_id": "context_length:cache_small_capacity_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 23.176470588235293
+        },
+        {
+          "run_id": "cc2f59a2-b9dc-4bc5-a6c4-ea174cdd4d77",
+          "source_path": "results\\quantization\\llama_cpp_q4_k_m\\baseline_20261202T054429Z_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 2.993197278911565
+        },
+        {
+          "run_id": "77a20805-1862-4ba4-a013-a9362cdca06c",
+          "source_path": "results\\quantization\\llama_cpp_q8_0\\baseline_20261202T054552Z_report.json",
+          "metric": "gpu_utilization_percent_mean",
+          "value": 3.0119760479041915
+        }
+      ],
+      "supporting_run_ids": [
+        "e97d386c-24bd-4d9b-a444-ea8ff5450cf9",
+        "batching:llama_cpp_default:concurrency_1",
+        "batching:llama_cpp_default:concurrency_2",
+        "batching:llama_cpp_default:concurrency_4",
+        "batching:llama_cpp_default:concurrency_8",
+        "batching:llama_cpp_small_batch:concurrency_1",
+        "batching:llama_cpp_small_batch:concurrency_2",
+        "batching:llama_cpp_small_batch:concurrency_4",
+        "batching:llama_cpp_small_batch:concurrency_8",
+        "batching:llama_cpp_large_batch:concurrency_1",
+        "batching:llama_cpp_large_batch:concurrency_2",
+        "batching:llama_cpp_large_batch:concurrency_4",
+        "batching:llama_cpp_large_batch:concurrency_8",
+        "context_length:ctx_1024",
+        "context_length:ctx_2048",
+        "context_length:ctx_4096",
+        "context_length:cache_disabled_repeated",
+        "context_length:cache_enabled_repeated",
+        "context_length:cache_disabled_unique",
+        "context_length:cache_enabled_shared_prefix",
+        "context_length:cache_small_capacity_shared_prefix",
+        "cc2f59a2-b9dc-4bc5-a6c4-ea174cdd4d77",
+        "77a20805-1862-4ba4-a013-a9362cdca06c"
+      ],
+      "recommended_experiments": [
+        "Run `context-benchmark` with `n_threads` reduced/increased to confirm latency scales with the thread count, isolating CPU scheduling as the limiting resource."
+      ]
+    },
+    {
+      "category": "prefill_heavy_workload",
+      "rule_id": "prefill_heavy_workload.v1",
+      "status": "not_detected",
+      "confidence": null,
+      "summary": "Lowest observed decode_fraction across 10 context-length run(s) was 0.91 (run context_length:cache_small_capacity_shared_prefix), above the 0.40 prefill-heavy threshold. On this 0.5B model/hardware, decode dominates at every tested input length.",
+      "evidence": [
+        {
+          "run_id": "context_length:cache_small_capacity_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9112742075747502
+        }
+      ],
+      "supporting_run_ids": [
+        "context_length:cache_small_capacity_shared_prefix"
+      ],
+      "recommended_experiments": []
+    },
+    {
+      "category": "decode_heavy_workload",
+      "rule_id": "decode_heavy_workload.v1",
+      "status": "detected",
+      "confidence": "strong",
+      "summary": "10/10 context-length run(s) had decode_fraction >= 0.70, consistent across every tested input length from 128 to 4096 tokens on this CPU-only 0.5B-model deployment.",
+      "evidence": [
+        {
+          "run_id": "context_length:ctx_128",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.921560372677405
+        },
+        {
+          "run_id": "context_length:ctx_512",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9390716707854236
+        },
+        {
+          "run_id": "context_length:ctx_1024",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9236264206602983
+        },
+        {
+          "run_id": "context_length:ctx_2048",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9267001531378116
+        },
+        {
+          "run_id": "context_length:ctx_4096",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9130466268674267
+        },
+        {
+          "run_id": "context_length:cache_disabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.967738592538283
+        },
+        {
+          "run_id": "context_length:cache_enabled_repeated",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9840951856725249
+        },
+        {
+          "run_id": "context_length:cache_disabled_unique",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9178934007947482
+        },
+        {
+          "run_id": "context_length:cache_enabled_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9184485979469361
+        },
+        {
+          "run_id": "context_length:cache_small_capacity_shared_prefix",
+          "source_path": "results\\context_length\\context_length_report.json",
+          "metric": "decode_fraction",
+          "value": 0.9112742075747502
+        }
+      ],
+      "supporting_run_ids": [
+        "context_length:ctx_128",
+        "context_length:ctx_512",
+        "context_length:ctx_1024",
+        "context_length:ctx_2048",
+        "context_length:ctx_4096",
+        "context_length:cache_disabled_repeated",
+        "context_length:cache_enabled_repeated",
+        "context_length:cache_disabled_unique",
+        "context_length:cache_enabled_shared_prefix",
+        "context_length:cache_small_capacity_shared_prefix"
+      ],
+      "recommended_experiments": [
+        "Try a quantization format with a smaller per-token compute cost (`quantization-benchmark`) to reduce decode-phase latency directly.",
+        "Reduce `output_target_tokens` for latency-sensitive use cases, since decode time scales with output length while prefill does not."
+      ]
+    },
+    {
+      "category": "excessive_queueing",
+      "rule_id": "excessive_queueing.v1",
+      "status": "detected",
+      "confidence": "strong",
+      "summary": "p95 latency grew sharply with concurrency while achieved throughput stayed essentially flat (load_test_closed_loop: latency x30.5 / throughput x1.2) -- the signature of requests queueing behind a serialization point (this backend's Day 10 concurrency-safety fix serializes every request through a single asyncio.Lock) rather than being served in parallel.",
+      "evidence": [
+        {
+          "run_id": "load_test_closed_loop",
+          "source_path": "results\\load_test\\load_test_report.json",
+          "metric": "latency_ms_p95_growth_ratio",
+          "value": 30.503313715713666
+        },
+        {
+          "run_id": "load_test_closed_loop",
+          "source_path": "results\\load_test\\load_test_report.json",
+          "metric": "achieved_throughput_growth_ratio",
+          "value": 1.2222222222222223
+        }
+      ],
+      "supporting_run_ids": [
+        "load_test:concurrency_1",
+        "load_test:concurrency_16",
+        "load_test:concurrency_2",
+        "load_test:concurrency_32",
+        "load_test:concurrency_4",
+        "load_test:concurrency_8"
+      ],
+      "recommended_experiments": [
+        "Run multiple independent backend instances behind a load balancer to test whether horizontal scaling removes the queueing, since the lock is per-process."
+      ]
+    },
+    {
+      "category": "low_batching_efficiency",
+      "rule_id": "low_batching_efficiency.v1",
+      "status": "detected",
+      "confidence": "strong",
+      "summary": "3/3 batching configuration(s) showed throughput essentially flat across a concurrency sweep that grew by >= 4x -- consistent with this project's documented finding that `llama_cpp.server` 0.3.2 has no parallel-slot/continuous-batching support and serializes every request (see docs/batching.md); changing n_batch/n_ubatch alone cannot produce request-level batching here.",
+      "evidence": [
+        {
+          "run_id": "llama_cpp_default",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "throughput_growth_ratio_over_concurrency_growth_ratio",
+          "value": "0.90x over 8.0x"
+        },
+        {
+          "run_id": "llama_cpp_small_batch",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "throughput_growth_ratio_over_concurrency_growth_ratio",
+          "value": "1.50x over 8.0x"
+        },
+        {
+          "run_id": "llama_cpp_large_batch",
+          "source_path": "results\\batching\\batching_matrix_report.json",
+          "metric": "throughput_growth_ratio_over_concurrency_growth_ratio",
+          "value": "0.83x over 8.0x"
+        }
+      ],
+      "supporting_run_ids": [
+        "batching:llama_cpp_default:concurrency_1",
+        "batching:llama_cpp_default:concurrency_2",
+        "batching:llama_cpp_default:concurrency_4",
+        "batching:llama_cpp_default:concurrency_8",
+        "batching:llama_cpp_small_batch:concurrency_1",
+        "batching:llama_cpp_small_batch:concurrency_2",
+        "batching:llama_cpp_small_batch:concurrency_4",
+        "batching:llama_cpp_small_batch:concurrency_8",
+        "batching:llama_cpp_large_batch:concurrency_1",
+        "batching:llama_cpp_large_batch:concurrency_2",
+        "batching:llama_cpp_large_batch:concurrency_4",
+        "batching:llama_cpp_large_batch:concurrency_8"
+      ],
+      "recommended_experiments": [
+        "Evaluate a backend with real continuous batching (e.g. vLLM) once a Linux+CUDA host is available, per CLAUDE.md's vLLM scaffold note."
+      ]
+    },
+    {
+      "category": "throughput_saturation",
+      "rule_id": "throughput_saturation.v1",
+      "status": "detected",
+      "confidence": "strong",
+      "summary": "Day 10's saturation-point detection observed a saturation point: p95 latency grew 3.41x (from 195.2ms to 666.2ms) between concurrency 1 and 2, while achieved throughput changed by only 0.0% (4.50 -> 4.50 req/s) -- saturation point.",
+      "evidence": [
+        {
+          "run_id": "load_test:concurrency_1",
+          "source_path": "results\\load_test\\load_test_report.json",
+          "metric": "saturation_detail",
+          "value": "p95 latency grew 3.41x (from 195.2ms to 666.2ms) between concurrency 1 and 2, while achieved throughput changed by only 0.0% (4.50 -> 4.50 req/s) -- saturation point."
+        }
+      ],
+      "supporting_run_ids": [
+        "load_test:concurrency_1",
+        "load_test:concurrency_2",
+        "load_test:concurrency_4",
+        "load_test:concurrency_8",
+        "load_test:concurrency_16",
+        "load_test:concurrency_32",
+        "load_test:arrival_rate_1.0",
+        "load_test:arrival_rate_2.0",
+        "load_test:arrival_rate_4.0"
+      ],
+      "recommended_experiments": [
+        "Run `load-test` with concurrency levels fixed below the observed saturation point in production to stay in the scaling region."
+      ]
+    },
+    {
+      "category": "network_client_overhead",
+      "rule_id": "network_client_overhead.v1",
+      "status": "inconclusive",
+      "confidence": null,
+      "summary": "This project's load/throughput measurements run the client over an in-process ASGI transport (no real network hop), and Day 11 found the streaming-response header-withholding behavior further muddies even that in-process TTFT/latency signal (see docs/batching.md). No evidence collected so far isolates network or client-side overhead from server-side processing time -- reporting inconclusive rather than inventing a split that cannot be measured with this evidence.",
+      "evidence": [],
+      "supporting_run_ids": [
+        "load_test:concurrency_1",
+        "load_test:concurrency_2",
+        "load_test:concurrency_4",
+        "load_test:concurrency_8",
+        "load_test:concurrency_16",
+        "load_test:concurrency_32",
+        "load_test:arrival_rate_1.0",
+        "load_test:arrival_rate_2.0",
+        "load_test:arrival_rate_4.0"
+      ],
+      "recommended_experiments": [
+        "Run the Day 4 API behind a real network hop (a separate client process or host hitting it over TCP) and compare its TTFT/latency against the in-process ASGITransport numbers already collected.",
+        "Instrument the server to timestamp when it starts writing the first SSE chunk versus when the client observes it, to separate true network transit from server-side header-withholding."
+      ]
+    }
+  ]
+}

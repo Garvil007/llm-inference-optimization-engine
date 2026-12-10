@@ -724,6 +724,49 @@ async def _run_context_benchmark_command(config_path: Path, reports_dir: Path) -
         typer.echo(f"Plot ({field_name}): {path}")
 
 
+@app.command("diagnose")
+def diagnose(
+    results_dir: Path = typer.Option(  # noqa: B008
+        Path("results"), help="Root results directory to scan for completed run artifacts."
+    ),
+    output: Path = typer.Option(  # noqa: B008
+        Path("reports/diagnostics/diagnostic_report.json"),
+        help="Where to write the structured JSON diagnostic report.",
+    ),
+    pretty: bool = typer.Option(
+        True, "--pretty/--no-pretty", help="Pretty-print the console summary."
+    ),
+) -> None:
+    """Run Day 13's rule-based bottleneck diagnostic engine over every
+    completed baseline/load-test/batching/context-length/quantization run
+    artifact found under results_dir, printing one line per category
+    (memory capacity pressure, GPU compute saturation, CPU-bound processing,
+    prefill-heavy/decode-heavy workload, excessive queueing, low batching
+    efficiency, throughput saturation, network/client overhead) and writing
+    the full structured report as JSON. A category with insufficient
+    evidence is reported as inconclusive, never guessed."""
+    from inference_optimizer.diagnostics import (
+        discover_evidence,
+        run_diagnostics,
+        write_report_json,
+    )
+
+    evidence = discover_evidence(results_dir)
+    report = run_diagnostics(results_dir, evidence)
+
+    report_path = write_report_json(report, output)
+
+    typer.echo(f"Evidence loaded: {report.evidence_run_count} run(s) from {results_dir}")
+    for d in report.diagnoses:
+        confidence = f"/{d.confidence}" if d.confidence else ""
+        typer.echo(f"[{d.status}{confidence}] {d.category}: {d.summary}")
+        if pretty and d.recommended_experiments:
+            for experiment in d.recommended_experiments:
+                typer.echo(f"    next: {experiment}")
+
+    typer.echo(f"Full report JSON: {report_path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

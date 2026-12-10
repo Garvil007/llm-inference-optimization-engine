@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 12)
+## Current architecture (Day 13)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -150,3 +150,26 @@ byte-identical repeated prompts while actually *hurting* (slower than no
 caching) for shared-prefix/distinct-suffix prompts -- traced to this
 server's cache saving the entire post-generation KV state on every
 request, not just the shared prefix. See docs/context_length.md.
+Day 13 adds a rule-based bottleneck diagnostic engine (`diagnostics/`,
+`python -m inference_optimizer diagnose`) that reads every completed
+Day 6/9/10/11/12 run artifact under `results/`, flattens each into a
+`RunEvidence` record (with CPU/GPU usage aggregated directly from a run's
+Day 8 `*_resource_samples.csv` when one exists -- the report JSON itself
+only stores profiler overhead, not usage), and applies nine deterministic
+rules (memory capacity pressure, GPU compute saturation, CPU-bound
+processing, prefill-/decode-heavy workload, excessive queueing, low
+batching efficiency, throughput saturation, network/client overhead).
+Each rule reports `detected`/`not_detected`/`inconclusive` with a
+`confidence` only when detected (never from utilization alone -- requires
+a second corroborating signal for moderate/strong), cited evidence and
+run IDs, and concrete follow-up experiments, kept strictly separate from
+any configuration recommendation. **Run against this project's own real
+`results/` directory**, it independently re-derives the project's own
+documented findings without being told them: decode-heavy (strong, all 10
+context-length runs), CPU-bound (moderate, 23 runs), excessive queueing
+and low batching efficiency and throughput saturation (all strong, from
+the Day 10/11 concurrency sweeps), no VRAM/GPU-compute pressure detected
+(this 0.5B CPU-only deployment never stresses the 4 GB GPU), and
+network/client overhead always inconclusive by design -- this project's
+load tests run over an in-process ASGI transport with no real network hop
+to measure. See docs/diagnostics.md.

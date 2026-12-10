@@ -1128,3 +1128,82 @@ starts, real generations, real HTTP sweeps, zero failures).
 - Same pre-existing Day 4/10/11 saturation-phase SSE-timing underestimate
   applies to this day's throughput-phase TTFT/latency (documented, not
   re-fixed — see docs/batching.md/docs/context_length.md).
+
+## Day 13 — automated bottleneck diagnostic engine
+
+**Built:** `src/inference_optimizer/diagnostics/` — `models.py`
+(`RunEvidence`/`ResourceStats`/`EvidenceRef`/`Diagnosis`/`DiagnosticReport`),
+`evidence.py` (`discover_evidence`: reads real Day 6/9/10/11/12 report JSONs
+under `results/` and flattens each into `RunEvidence`, aggregating
+CPU/GPU usage directly from a run's Day 8 `*_resource_samples.csv` when one
+exists — the report JSON itself only stores profiler sampling overhead, not
+usage aggregates), `rules.py` (nine deterministic rule functions, one per
+category, each threshold a named/commented constant), `engine.py`
+(`run_diagnostics`: sequences the rules, no diagnostic logic of its own),
+`persistence.py` (`write_report_json`). Wired a `diagnose` CLI command into
+`cli/main.py`. Added `docs/diagnostics.md`.
+
+**Design decisions:**
+- Every diagnosis has a `status` of `detected`/`not_detected`/`inconclusive`
+  — `not_detected` is a real conclusion (looked for, absent), `inconclusive`
+  is reserved for missing evidence or an unmeasurable split, never used
+  interchangeably.
+- `confidence` is only set when `status == "detected"` and always requires
+  at least a second corroborating signal to reach `moderate`/`strong` — a
+  single utilization/magnitude number alone caps out at `weak`, per the
+  task's explicit anti-fabrication requirement.
+- `network_client_overhead` always reports `inconclusive` by design: this
+  project's load tests run the client over an in-process ASGI transport
+  (no real network hop), and Day 11's StreamingResponse header-withholding
+  finding further muddies even that in-process signal — there genuinely is
+  no evidence here that isolates network/client overhead, so the rule says
+  so instead of inventing a split.
+- Diagnosis is kept separate from configuration optimization: every rule's
+  `recommended_experiments` names a follow-up *measurement* (which CLI
+  command, what to vary), never a configuration change to apply.
+- `evidence.py`'s CSV-based resource aggregation is the only new
+  computation in this module; everything else reuses fields the prior
+  days' own report schemas already define.
+
+**Real analysis of runs collected so far:** ran `diagnose` against this
+project's actual committed `results/` directory (35 evidence rows across
+all five sources: baseline, load_test, batching, context_length,
+quantization). It independently re-derived, from the raw artifacts alone,
+findings this project had already written up in prose: `decode_heavy_workload`
+detected/strong (all 10 context-length runs, matching Day 12's "decode
+dominates 91-94% of latency" finding), `cpu_bound_processing`
+detected/moderate (23 runs combine system CPU >= 60% with GPU utilization
+< 40%, consistent with this CPU-only llama.cpp deployment), `excessive_queueing`
+and `low_batching_efficiency` and `throughput_saturation` all
+detected/strong (from the Day 10/11 concurrency sweeps — p95 latency grew
+~30x from concurrency 1 to 32 while throughput grew only ~1.2x),
+`memory_capacity_pressure` and `gpu_compute_saturation` both not_detected
+(peak VRAM usage never exceeded ~18% of the 4096 MiB GPU; highest mean GPU
+utilization observed was ~36.5%), `prefill_heavy_workload` not_detected
+(lowest decode_fraction observed was 0.91), and `network_client_overhead`
+inconclusive as designed. Full table in docs/diagnostics.md.
+
+**Test results (measured, this session):** added
+`tests/unit/test_diagnostics_rules.py` (26 deterministic tests against
+fixture-labeled synthetic `RunEvidence`, covering a detected/not_detected/
+inconclusive case for every rule) and
+`tests/integration/test_diagnostics_real_runs.py` (9 tests against the real
+committed `results/` directory, pinning the table above). Full suite:
+249 passed, same 3 pre-existing unrelated `test_hardware_detector.py`
+failures as every prior day (this machine has a real GPU; those tests
+assume none — confirmed via `git log` that this test file is unmodified).
+`ruff check` on all touched files: all checks passed. `mypy
+src/inference_optimizer/diagnostics`: no issues found.
+
+**Unresolved / deferred:**
+- `network_client_overhead` cannot move past `inconclusive` without a real
+  out-of-process network hop measurement (one of the rule's own recommended
+  follow-up experiments) — out of this day's scope.
+- `cpu_bound_processing`/`gpu_compute_saturation` only see resource-usage
+  evidence from sources that had the Day 8 profiler wired in (baseline,
+  batching, context-length); Day 10's load-test engine has none, so it
+  contributes no CPU/GPU candidates — not a bug, just a real gap in what
+  Day 10 measures.
+- No evaluation-harness/dashboard wiring of the diagnostic report yet
+  (e.g. surfacing it in the Day 7 report pipeline) — scoped to a later day
+  per the 28-day plan.
