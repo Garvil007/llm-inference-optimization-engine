@@ -1029,3 +1029,102 @@ failures (this machine has a real GPU; those tests assume none).
 - `n_threads_batch`'s effect could not be validated against server
   output at all (this llama_cpp.server build never logs it), only that
   the flag was passed on the command line.
+
+## Day 12 — context length and KV-cache benchmarking framework
+
+Built `src/inference_optimizer/context_length/` (`config.py`, `models.py`,
+`prompts.py`, `runner.py`, `comparison.py`, `findings.py`, `persistence.py`,
+`plots.py`) and wired `python -m inference_optimizer context-benchmark
+--config configs/context_length_matrix.yaml`. For each configured
+input-length target (~128/512/1024/2048/4096 tokens) it measures sequential
+(concurrency=1) TTFT/TPOT/latency/failure-rate directly against the backend
+(reusing `baseline.runner.run_one_against_backend`), peak process RSS and
+device-wide GPU memory (Day 8's `BackgroundProfiler` plus before/after
+snapshots), and throughput/failure-rate at one fixed concurrency level via a
+real HTTP sweep (Day 10's `run_closed_loop`, same ASGI-in-process pattern as
+Day 11's batching module). A target that doesn't fit the model's
+`context_limit` + output budget + safety margin is recorded `unavailable`
+with the real reason, never silently clamped.
+
+4096 input tokens needed a second model config
+(`configs/models/qwen2.5-0.5b-instruct-ctx4096.yaml`, `context_limit: 4608`,
+same GGUF file) since the default config's `context_limit` is 2048 —
+documented as raising `--n_ctx` within Qwen2.5-0.5B-Instruct's published
+32768-token native window, not a context-extension trick.
+
+Added optional llama.cpp-only KV-cache experiments
+(`backends/models.py`'s new `LlamaCppCacheConfig`: `enabled`/`cache_type`/
+`cache_size_bytes`, wired into `LlamaCppBackend.start()`'s launch command as
+`--cache`/`--cache_type`/`--cache_size`; verified this session against
+`llama_cpp.server.settings.ModelSettings`'s real field signature, pinned
+0.3.2). Confirmed via `llama_cpp/llama.py` that this cache
+(`LlamaRAMCache`/`LlamaDiskCache`) does genuine longest-token-KV-prefix
+reuse via `save_state`/`load_state`, not literal string matching — but is a
+whole-backend launch setting here, since this server's
+`/v1/chat/completions` has no per-request `cache_prompt` field.
+
+**Distinguishing true KV-cache reuse from merely resending identical
+text** was built mechanically, not just asserted in prose: three
+`prompt_mode`s (`unique_per_request`, `repeated_identical`,
+`shared_prefix_unique_suffix` — the last never sends byte-identical
+prompts, only a shared long prefix with distinct suffixes) let the matrix
+pair a cache-on experiment against a same-input-length cache-off/no-shared-
+prefix baseline via `compare_against`, with per-request TTFT kept
+(`SequentialRequestRecord`, not just aggregated) so a cache's first-hit vs.
+later-hit pattern is directly visible.
+
+**Ran the real 10-experiment matrix on this machine (not estimated)** —
+all completed, zero failures in either phase. Key measured findings (see
+`docs/context_length.md` for full interpretation,
+`reports/context_length/{comparison.csv,findings.md,*.png}` and
+`results/context_length/context_length_report.json` for raw data):
+- **Decode dominated at every tested input length (91-94% of estimated
+  sequential latency), including at 4096 input tokens** — TTFT grew from
+  129 ms (128 tokens) to 282 ms (4096 tokens), a real ~2.2x increase, but
+  stayed far below decode's ~1500-3000 ms (48 fixed output tokens), so
+  decode's *share* of latency actually fell slightly as input length grew.
+  Extrapolating this run's own TTFT-vs-length slope against its measured
+  TPOT, prefill would need roughly 1300+ input tokens per output token to
+  add as much time as one more output token on this CPU-only 0.5B-model
+  setup — an extrapolation from this run, not independently verified at
+  larger scales.
+- Peak process RSS rose monotonically with input length (129 MB → 202 MB).
+- KV-cache effect was genuinely measured, not uniform: cache-on gave a real
+  1.21x TTFT speedup for identical repeated prompts, but was *slower* than
+  no caching at all for the shared-prefix/distinct-suffix case (209.5 ms
+  vs. 140.0 ms mean TTFT) — traced to this server's cache saving the
+  *entire* post-generation KV state on every request, not just the shared
+  prefix, so save overhead outweighed partial-prefix-reuse benefit at this
+  model/output size. A too-small `cache_size_bytes` (1 MiB vs. 2 GiB
+  default) made the shared-prefix case slower still. Reported as measured
+  — not smoothed into a generic "caching helps" claim, and not generalized
+  beyond this exact backend/model/scale.
+
+**Test results (measured, this session):** added
+`tests/unit/test_context_length_prompts.py`,
+`test_context_length_comparison.py`, `test_context_length_findings.py`
+(12 new pure-logic tests, no subprocess/network — offline
+`WhitespaceApproxCounter` for prompt-padding tests, fixture
+`ContextLengthExperimentResult`/`BenchmarkSummary` data for the
+comparison/findings tests, same convention as
+`test_batching_findings.py`). Full suite: 211 passed (199 + 12 new), same
+3 pre-existing unrelated `test_hardware_detector.py` failures as every
+prior day (this machine has a real GPU; those tests assume none).
+`ruff check src tests`: all checks passed. `mypy src`: no issues found
+(98 source files). The real end-to-end 10-experiment matrix run above is
+itself the strongest verification of the module's behavior (real backend
+starts, real generations, real HTTP sweeps, zero failures).
+
+**Unresolved / deferred:**
+- The prefill-dominates-at-~1300-input-tokens-per-output-token figure is
+  extrapolated from two measured points, not confirmed with a real run at
+  e.g. 16k+ input tokens (within this model's native 32768-token window,
+  but out of this day's ~4096 scope).
+- No vLLM KV-cache/context-length comparison data — same Windows/no-CUDA-
+  host gap as every prior day.
+- Only one cache-capacity value (1 MiB) was tested against the default (2
+  GiB) — no sweep across capacity values to find where the effect
+  reverses, if it does on this backend.
+- Same pre-existing Day 4/10/11 saturation-phase SSE-timing underestimate
+  applies to this day's throughput-phase TTFT/latency (documented, not
+  re-fixed — see docs/batching.md/docs/context_length.md).

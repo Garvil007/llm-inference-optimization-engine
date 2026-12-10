@@ -10,6 +10,7 @@ from inference_optimizer.backends.models import (
     GenerationResult,
     HealthStatus,
     LlamaCppBatchingConfig,
+    LlamaCppCacheConfig,
     ModelConfig,
     VLLMBatchingConfig,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "GenerationResult",
     "HealthStatus",
     "LlamaCppBatchingConfig",
+    "LlamaCppCacheConfig",
     "ModelConfig",
     "VLLMBatchingConfig",
     "create_backend",

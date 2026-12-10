@@ -647,14 +647,82 @@ this day — fixing it would retroactively change Day 10's historical
 numbers too, a cross-cutting change outside this day's scope. See
 docs/batching.md.
 
+## Day 12: context length and KV-cache behavior
+
+`context_length/` (`config.py`, `models.py`, `prompts.py`, `runner.py`,
+`comparison.py`, `findings.py`, `plots.py`, `persistence.py`, CLI command
+`context-benchmark`) measures, per configured input-length target
+(~128/512/1024/2048/4096 tokens): sequential TTFT/TPOT/latency/failure-rate
+(direct, no HTTP, reusing `baseline.runner.run_one_against_backend`); peak
+process RSS and device-wide GPU memory (Day 8's `BackgroundProfiler` plus
+explicit before/after snapshots); and throughput/failure-rate at one fixed
+concurrency level (a real closed-loop sweep via `httpx.ASGITransport`
+against the Day 4 API, same in-process pattern as Day 11's batching
+module). A target whose `input_length_target + output_target_tokens +
+safety_margin` exceeds the model's `context_limit` is recorded
+`unavailable` with the real arithmetic, never silently clamped (unlike
+`workload/generator.py`'s Day 5 tiers, which intentionally clamp).
+
+The ~4096-token tier needed a second model config
+(`configs/models/qwen2.5-0.5b-instruct-ctx4096.yaml`, same GGUF file,
+`context_limit: 4608` instead of the default 2048) — documented as raising
+`--n_ctx` within Qwen2.5-0.5B-Instruct's published 32768-token native
+window, not a RoPE-scaling context-extension trick.
+
+`BackendConfig` gained a third optional nested config,
+`LlamaCppCacheConfig` (`enabled`/`cache_type`/`cache_size_bytes`), wired
+into `LlamaCppBackend.start()`'s launch command as
+`--cache`/`--cache_type`/`--cache_size` — verified this session against
+`llama_cpp.server.settings.ModelSettings`'s real field signature (pinned
+0.3.2). Inspecting `llama_cpp/llama.py` confirmed this cache
+(`LlamaRAMCache`/`LlamaDiskCache`) performs genuine longest-token-KV-prefix
+lookup and `save_state`/`load_state` reload, not literal-string matching —
+but it is a whole-backend launch setting here, since this server's
+`/v1/chat/completions` request schema has no per-request `cache_prompt`
+field (confirmed via `CreateChatCompletionRequest`'s field list), so
+on/off comparisons in this matrix are between two separate backend
+launches, never two requests to the same running one.
+
+**Distinguishing true KV-cache prefix reuse from merely resending
+identical text is mechanical, not just asserted**: three `prompt_mode`s
+(`unique_per_request`, `repeated_identical`, `shared_prefix_unique_suffix`
+— the last builds one shared long prefix with distinct, never-byte-
+identical suffixes) let an experiment name a same-input-length baseline
+via `compare_against`, and per-request TTFT is kept
+(`SequentialRequestRecord`), not only aggregated, so a cache's first-hit
+vs. later-hit signature is directly visible rather than averaged away.
+
+**A real 10-experiment run on this machine** (5 length-scaling +
+5 cache/prefix-reuse experiments, all completed, zero failures) found
+decode dominating sequential latency at every tested length (91-94%, even
+at 4096 input tokens) on this 0.5B CPU-only setup — TTFT grew ~2.2x
+(129 ms → 282 ms) over the length series while decode's fixed-output-token
+cost (~1500-3000 ms) stayed far larger throughout, so decode's *share* of
+latency fell slightly as input length grew rather than rising. KV-cache
+prefix reuse gave a real 1.21x TTFT speedup for identical repeated
+prompts, but was measurably *slower* than no caching at all for the
+shared-prefix/distinct-suffix case — traced to this server's cache saving
+the *entire* post-generation KV state on every request (not just the
+shared prefix), so save overhead outweighed partial-reuse benefit at this
+model/output scale. Reported as measured, not generalized beyond this
+exact backend/model/scale. See docs/context_length.md for full numbers and
+interpretation.
+
 ## Not yet built
 
-The Day 11 saturation-phase SSE-timing measurement gap described above
-(fix would need to move `_consume_sse_stream`'s clock start to before
-`client.stream()` is entered, in both `benchmark/client.py` and
-`loadtest/request.py`), a real OOM/unsupported-after-startup case to
-exercise `batching/runner.py`'s `saturation_unavailable_reason` path for
-real, evaluation harness, dashboard, Docker/CI, config recommendation,
+A real run confirming the
+prefill-dominates-past-~1300-input-tokens-per-output-token extrapolation
+at larger scales (within this model's native 32768-token window, but past
+this day's ~4096 scope); a cache-capacity sweep beyond the single 1 MiB
+vs. 2 GiB comparison; vLLM context-length/KV-cache comparison data
+(blocked on a Linux+CUDA host, same gate as every prior day); the Day 11
+saturation-phase SSE-timing measurement gap (fix would need to move
+`_consume_sse_stream`'s clock start to before `client.stream()` is
+entered, in both `benchmark/client.py` and `loadtest/request.py`, which
+also still underestimates this day's throughput-phase TTFT/latency); a
+real OOM/unsupported-after-startup case to exercise
+`batching/runner.py`'s `saturation_unavailable_reason` path for real;
+evaluation harness, dashboard, Docker/CI, config recommendation,
 process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
 (which still takes a single repeated prompt), vLLM FP16/INT8/INT4

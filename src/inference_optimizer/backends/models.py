@@ -89,6 +89,27 @@ class VLLMBatchingConfig(BaseModel):
     steps. None leaves vLLM's own default."""
 
 
+class LlamaCppCacheConfig(BaseModel):
+    """Day 12 prompt/KV-cache knobs for `llama_cpp.server`, verified this
+    session against `llama_cpp.server.settings.ModelSettings` (pinned version
+    0.3.2): `enabled` turns on a server-side `LlamaRAMCache`/`LlamaDiskCache`
+    that, on each request, looks up the longest token prefix shared with a
+    previously cached prompt+completion and reloads that KV state
+    (`Llama._create_completion`'s "cache hit"/"cache miss" path in
+    `llama.py`) instead of re-evaluating it -- genuine KV-cache prefix reuse,
+    not a literal-string cache. There is no per-request toggle on this
+    server's `/v1/chat/completions` endpoint (confirmed: `CreateChatCompletionRequest`
+    has no `cache_prompt`-style field here), so enabling/disabling it is a
+    whole-backend launch setting. See docs/context_length.md."""
+
+    enabled: bool | None = None
+    """None leaves llama.cpp's own default (cache disabled, `--cache` omitted)."""
+    cache_type: Literal["ram", "disk"] | None = None
+    """None leaves llama.cpp's own default ("ram"). Only used if enabled=True."""
+    cache_size_bytes: int | None = None
+    """None leaves llama.cpp's own default (2 GiB). Only used if enabled=True."""
+
+
 class BackendConfig(BaseModel):
     backend_type: Literal["llama-cpp", "vllm"]
     host: str = "127.0.0.1"
@@ -97,6 +118,7 @@ class BackendConfig(BaseModel):
     request_timeout_seconds: float = 120.0
     llama_cpp_batching: LlamaCppBatchingConfig | None = None
     vllm_batching: VLLMBatchingConfig | None = None
+    llama_cpp_cache: LlamaCppCacheConfig | None = None
 
 
 class HealthStatus(BaseModel):

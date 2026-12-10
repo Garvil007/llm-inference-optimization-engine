@@ -88,6 +88,14 @@ class LlamaCppBackend(InferenceBackend):
                 command += ["--n_ubatch", str(batching.n_ubatch)]
             if batching.n_threads_batch is not None:
                 command += ["--n_threads_batch", str(batching.n_threads_batch)]
+        cache = self._backend_config.llama_cpp_cache
+        if cache is not None:
+            if cache.enabled is not None:
+                command += ["--cache", "true" if cache.enabled else "false"]
+            if cache.cache_type is not None:
+                command += ["--cache_type", cache.cache_type]
+            if cache.cache_size_bytes is not None:
+                command += ["--cache_size", str(cache.cache_size_bytes)]
         logger.info("llama_cpp_backend_starting", command=" ".join(command))
 
         self._process = await asyncio.create_subprocess_exec(

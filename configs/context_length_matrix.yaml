@@ -1,0 +1,149 @@
+# Day 12 context-length / KV-cache benchmark matrix config. Fields match
+# ContextLengthMatrixConfig (src/inference_optimizer/context_length/config.py);
+# see docs/context_length.md.
+
+tokenizer_repo: null
+safety_margin: 32
+
+warmup_count: 1
+repeats: 3
+
+concurrency_level: 4
+saturation_warmup_seconds: 0.5
+saturation_steady_seconds: 2.0
+saturation_cooldown_seconds: 0.5
+request_timeout_seconds: 60.0
+
+output_dir: results/context_length
+profiling_interval_seconds: 0.5
+
+experiments:
+  # --- Length-scaling series: same model/backend/output budget, only
+  # input_length_target varies. Each prompt is unique per request (no
+  # cache available on this series -- isolates the length effect).
+  - id: ctx_128
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: Length-scaling series, ~128-token input.
+    input_length_target: 128
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+
+  - id: ctx_512
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: Length-scaling series, ~512-token input.
+    input_length_target: 512
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+
+  - id: ctx_1024
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: Length-scaling series, ~1024-token input.
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+
+  - id: ctx_2048
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Length-scaling series, ~2048-token input -- right at the default
+      model config's context_limit, so output_target_tokens is kept small
+      (48) to still fit within context_limit - safety_margin.
+    input_length_target: 1968
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+
+  - id: ctx_4096
+    model_config_path: configs/models/qwen2.5-0.5b-instruct-ctx4096.yaml
+    backend_type: llama-cpp
+    description: >
+      Length-scaling series, ~4096-token input. Needs the ctx4096 model
+      config (context_limit=4608) -- the default model config's
+      context_limit (2048) cannot fit this target; see
+      configs/models/qwen2.5-0.5b-instruct-ctx4096.yaml for why raising
+      context_limit here does not extend the model beyond its trained
+      window.
+    input_length_target: 4096
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+
+  # --- KV-cache / prefix-reuse series, all at input_length_target=1024 so
+  # only the cache setting or prompt shape differs, never input length.
+
+  - id: cache_disabled_repeated
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Baseline: prompt caching disabled, the exact same prompt text sent on
+      every request. With caching off, identical text cannot be reused --
+      this isolates "is the text the same" from "does caching help".
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: repeated_identical
+    llama_cpp_cache:
+      enabled: false
+
+  - id: cache_enabled_repeated
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Same repeated-identical prompt as cache_disabled_repeated, but with
+      llama.cpp's server-side prompt/KV cache enabled -- every request after
+      the first should hit the cache's longest-prefix match (the whole
+      prompt, since it's identical) and reload its KV state instead of
+      re-evaluating it.
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: repeated_identical
+    llama_cpp_cache:
+      enabled: true
+      cache_type: ram
+    compare_against: cache_disabled_repeated
+
+  - id: cache_disabled_unique
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Baseline for the shared-prefix comparison below: caching disabled,
+      every request gets a fully unique prompt (no shared prefix at all).
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: unique_per_request
+    llama_cpp_cache:
+      enabled: false
+
+  - id: cache_enabled_shared_prefix
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Caching enabled, requests share one long prefix but end in distinct,
+      never-byte-identical suffixes -- tests genuine prefix-level KV-cache
+      reuse (llama.cpp's longest-token-prefix state reload), not whole-
+      prompt literal caching, since no two requests send the same text.
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: shared_prefix_unique_suffix
+    llama_cpp_cache:
+      enabled: true
+      cache_type: ram
+    compare_against: cache_disabled_unique
+
+  - id: cache_small_capacity_shared_prefix
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    description: >
+      Same shared-prefix prompts as cache_enabled_shared_prefix, but with
+      cache_size_bytes set far below what a ~1024-token KV state needs (1
+      MiB) -- tests whether a too-small cache capacity setting prevents the
+      reuse benefit seen above, i.e. the capacity knob actually matters.
+    input_length_target: 1024
+    output_target_tokens: 48
+    prompt_mode: shared_prefix_unique_suffix
+    llama_cpp_cache:
+      enabled: true
+      cache_type: ram
+      cache_size_bytes: 1048576
+    compare_against: cache_enabled_shared_prefix

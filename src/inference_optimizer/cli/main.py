@@ -642,6 +642,88 @@ async def _run_batching_benchmark_command(config_path: Path, reports_dir: Path) 
         typer.echo(f"Tradeoff plot: {plot_path}")
 
 
+@app.command("context-benchmark")
+def context_benchmark(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/context_length_matrix.yaml"), help="Context-length matrix config YAML."
+    ),
+    reports_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/context_length"), help="Where to write the comparison table/plots/findings."
+    ),
+) -> None:
+    """Run the Day 12 context-length / KV-cache benchmark matrix: for each
+    configured input-length target (and optional llama.cpp cache/prefix-reuse
+    experiment), measure sequential TTFT/TPOT/latency, peak memory, and
+    throughput/failure-rate at one fixed concurrency level. Writes a
+    comparison CSV, scaling plots, and a Markdown findings document to
+    `reports_dir`. See docs/context_length.md.
+    """
+    asyncio.run(_run_context_benchmark_command(config, reports_dir))
+
+
+async def _run_context_benchmark_command(config_path: Path, reports_dir: Path) -> None:
+    from inference_optimizer.context_length import (
+        load_context_length_matrix,
+        run_context_length_matrix,
+        write_comparison_csv,
+        write_findings_markdown,
+        write_report_json,
+    )
+
+    try:
+        matrix_config = load_context_length_matrix(config_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load context length matrix config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    report = await run_context_length_matrix(matrix_config)
+
+    matrix_config.output_dir.mkdir(parents=True, exist_ok=True)
+    report_json_path = write_report_json(
+        report, matrix_config.output_dir / "context_length_report.json"
+    )
+
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = write_comparison_csv(report.comparison_rows, reports_dir / "comparison.csv")
+    findings_path = write_findings_markdown(report, reports_dir / "findings.md")
+
+    plot_paths: dict[str, Path] = {}
+    try:
+        from inference_optimizer.context_length.plots import generate_all_plots
+
+        plot_paths = generate_all_plots(report.comparison_rows, reports_dir)
+    except ImportError:
+        logger.info("context_length_plots_skipped_matplotlib_not_installed")
+
+    for result in report.results:
+        status_detail = (
+            "completed"
+            if result.status == "completed"
+            else f"{result.status}: {result.unavailable_reason}"
+        )
+        typer.echo(
+            f"{result.spec.id} (input_length_target={result.spec.input_length_target}): "
+            f"{status_detail}"
+        )
+        if result.throughput_unavailable_reason:
+            typer.echo(
+                f"  throughput phase unavailable: {result.throughput_unavailable_reason}",
+                err=True,
+            )
+
+    for finding in report.cache_effect_findings:
+        typer.echo(
+            f"cache effect: {finding.experiment_id} vs {finding.baseline_experiment_id} "
+            f"speedup={finding.speedup_ratio}"
+        )
+
+    typer.echo(f"Full report JSON: {report_json_path}")
+    typer.echo(f"Comparison table: {csv_path}")
+    typer.echo(f"Findings document: {findings_path}")
+    for field_name, path in plot_paths.items():
+        typer.echo(f"Plot ({field_name}): {path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

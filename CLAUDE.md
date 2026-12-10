@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 11)
+## Current architecture (Day 12)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -128,3 +128,25 @@ real generation time -- documented, not silently trusted, and left
 unfixed this day (a cross-cutting change that would also alter Day 10's
 historical numbers). `achieved_throughput_requests_per_second` and the
 low-concurrency phase's TTFT/latency are unaffected. See docs/batching.md.
+Day 12 adds a context-length/KV-cache benchmarking framework
+(`context_length/`, `python -m inference_optimizer context-benchmark
+--config configs/context_length_matrix.yaml`): per input-length target
+(~128/512/1024/2048/4096 tokens; 4096 needs a second model config,
+`qwen2.5-0.5b-instruct-ctx4096.yaml`, `context_limit: 4608`, since the
+default is 2048) it measures sequential TTFT/TPOT/latency/failure-rate
+directly against the backend, peak process/GPU memory (Day 8's profiler),
+and throughput/failure-rate at one fixed concurrency (Day 10's
+`run_closed_loop`, same ASGI-in-process pattern as Day 11). `BackendConfig`
+gained `llama_cpp_cache` (`LlamaCppCacheConfig`: `enabled`/`cache_type`/
+`cache_size_bytes`, verified against `llama_cpp.server.settings
+.ModelSettings`'s real fields) for optional prefix-cache experiments, with
+three `prompt_mode`s (`unique_per_request`/`repeated_identical`/
+`shared_prefix_unique_suffix`) built specifically to tell genuine KV-cache
+prefix reuse apart from merely resending identical text. **A real
+10-experiment run found decode dominating sequential latency at every
+tested length (91-94%, even at 4096 input tokens)** on this CPU-only 0.5B
+setup, and found KV-cache reuse helping (1.21x TTFT speedup) only for
+byte-identical repeated prompts while actually *hurting* (slower than no
+caching) for shared-prefix/distinct-suffix prompts -- traced to this
+server's cache saving the entire post-generation KV state on every
+request, not just the shared prefix. See docs/context_length.md.

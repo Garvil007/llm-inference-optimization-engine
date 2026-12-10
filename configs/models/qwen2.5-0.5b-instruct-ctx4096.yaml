@@ -1,0 +1,29 @@
+# Day 12 context-length variant of configs/models/qwen2.5-0.5b-instruct.yaml.
+# Same GGUF file, same tokenizer/revision -- the only difference is
+# context_limit (passed straight through to llama.cpp's --n_ctx), raised from
+# 2048 to 4608 so a ~4096-token input plus output budget plus safety margin
+# actually fits. This is NOT extending the model beyond its trained window:
+# Qwen2.5-0.5B-Instruct's published max_position_embeddings is 32768 tokens
+# (per its model card/config.json on the Hub), so 4608 is well within the
+# model's own native context -- no RoPE scaling or other context-extension
+# trick is in play, just a larger --n_ctx on the same weights.
+name: qwen2.5-0.5b-instruct-ctx4096
+tokenizer: Qwen/Qwen2.5-0.5B-Instruct
+revision: 9217f5db79a29953eb74d5343926648285ec7e67
+context_limit: 4608
+quantization: Q4_K_M
+license: apache-2.0
+
+default_params:
+  temperature: 0.7
+  top_p: 0.9
+  max_tokens: 256
+
+llama_cpp:
+  repo_id: Qwen/Qwen2.5-0.5B-Instruct-GGUF
+  filename: qwen2.5-0.5b-instruct-q4_k_m.gguf
+  model_path: .cache/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+
+vllm:
+  repo_id: Qwen/Qwen2.5-0.5B-Instruct
+  quantization: none
