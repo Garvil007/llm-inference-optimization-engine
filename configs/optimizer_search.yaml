@@ -1,0 +1,59 @@
+# Day 14 configuration-optimizer search space. Fields match
+# OptimizerSearchConfig (src/inference_optimizer/optimizer/config.py); see
+# docs/optimizer.md.
+#
+# Small deliberately: 2 quantization x 2 batching x 1 cache x 1 context x 2
+# concurrency = 8 compatible candidates, well under max_combinations, grouped
+# into 4 backend starts (quantization x batching pairs). Each candidate runs
+# `repeats` independent closed-loop measurements.
+
+workload_path: data/workloads/prompts_v1.jsonl
+sample_seed: 0
+tokenizer_repo: null
+
+saturation_warmup_seconds: 1.0
+saturation_steady_seconds: 3.0
+saturation_cooldown_seconds: 1.0
+request_timeout_seconds: 30.0
+
+repeats: 2
+max_combinations: 16
+profiling_interval_seconds: 0.5
+output_dir: results/optimizer
+
+quantization_choices:
+  - id: q4_k_m
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    precision_label: Q4_K_M
+  - id: q8_0
+    model_config_path: configs/models/qwen2.5-0.5b-instruct-q8_0.yaml
+    backend_type: llama-cpp
+    precision_label: Q8_0
+
+batching_choices:
+  - id: batch_default
+    llama_cpp_batching:
+      n_batch: 512
+      n_ubatch: 512
+  - id: batch_small
+    llama_cpp_batching:
+      n_batch: 128
+      n_ubatch: 64
+
+cache_choices:
+  - id: cache_off
+    llama_cpp_cache: null
+
+context_choices:
+  - id: ctx_128
+    input_length_target: 128
+    output_target_tokens: 16
+
+concurrency_levels: [1, 2]
+
+constraints:
+  max_p95_latency_ms: 8000.0
+  max_peak_process_rss_mb: null
+  max_peak_gpu_memory_mb: null
+  max_failure_rate: 0.1

@@ -1,0 +1,3819 @@
+{
+  "run_started_at": "2026-12-11T18:25:34.341890+00:00",
+  "constraints": {
+    "max_p95_latency_ms": 8000.0,
+    "max_peak_process_rss_mb": null,
+    "max_peak_gpu_memory_mb": null,
+    "max_failure_rate": 0.1
+  },
+  "results": [
+    {
+      "spec": {
+        "id": "q4_k_m__batch_default__cache_off__ctx_128__c1",
+        "quantization": {
+          "id": "q4_k_m",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q4_K_M"
+        },
+        "batching": {
+          "id": "batch_default",
+          "llama_cpp_batching": {
+            "n_batch": 512,
+            "n_ubatch": 512,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 1
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 21.333333333333332,
+        "latency_ms_p95_mean": 0.3069725018576719,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 129.66,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q4_k_m__batch_default__cache_off__ctx_128__c1__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212134.3564792,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.23219999275170267,
+                  "latency_ms": 0.3575000155251473,
+                  "tpot_ms": 0.008353334851562977,
+                  "output_tokens_per_second": 44755.242811659475
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212137.6504925,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1737999846227467,
+                  "latency_ms": 0.25549999554641545,
+                  "tpot_ms": 0.005446667394911249,
+                  "output_tokens_per_second": 62622.31028921234
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212138.2155111,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19760002032853663,
+                  "latency_ms": 0.33209999673999846,
+                  "tpot_ms": 0.008966665094097456,
+                  "output_tokens_per_second": 48178.26003330684
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212138.7043211,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19679998513311148,
+                  "latency_ms": 0.3171999996993691,
+                  "tpot_ms": 0.008026667637750506,
+                  "output_tokens_per_second": 50441.36196457829
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212139.1934105,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17359998309984803,
+                  "latency_ms": 0.29689999064430594,
+                  "tpot_ms": 0.008220000502963861,
+                  "output_tokens_per_second": 53890.20041825607
+                }
+              ],
+              "summary": {
+                "measured_requests": 2,
+                "successful_requests": 2,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 0.6666666666666666,
+                "ttft_ms": {
+                  "count": 2,
+                  "p50": 0.18570000247564167,
+                  "p95": 0.19641001854324713,
+                  "p99": 0.19736201997147873,
+                  "mean": 0.18570000247564167,
+                  "stddev": 0.016829166640046012
+                },
+                "latency_ms": {
+                  "count": 2,
+                  "p50": 0.29379999614320695,
+                  "p95": 0.3282699966803193,
+                  "p99": 0.33133399672806263,
+                  "mean": 0.29379999614320695,
+                  "stddev": 0.05416438028288018
+                },
+                "tpot_ms": {
+                  "count": 2,
+                  "p50": 0.007206666244504353,
+                  "p95": 0.008790665209138144,
+                  "p99": 0.008931465117105594,
+                  "mean": 0.007206666244504353,
+                  "stddev": 0.002489014242855612
+                },
+                "throughput_tokens_per_second": {
+                  "count": 2,
+                  "p50": 55400.28516125959,
+                  "p95": 61900.10777641707,
+                  "p99": 62477.86978665329,
+                  "mean": 55400.28516125959,
+                  "stddev": 10213.485883750067
+                }
+              },
+              "run_started_at": "2026-12-11T18:25:40.842581+00:00"
+            },
+            "successful_output_tokens_per_second": 10.666666666666666,
+            "peak_process_rss_mb": 129.55,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q4_k_m__batch_default__cache_off__ctx_128__c1__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212139.6766672,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18760000239126384,
+                  "latency_ms": 0.26679999427869916,
+                  "tpot_ms": 0.0052799994591623545,
+                  "output_tokens_per_second": 59970.016278510135
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212140.1604145,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18939998699352145,
+                  "latency_ms": 0.3105000068899244,
+                  "tpot_ms": 0.008073334659760198,
+                  "output_tokens_per_second": 51529.78951679113
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212140.6557981,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19299998530186713,
+                  "latency_ms": 0.3148999821860343,
+                  "tpot_ms": 0.008126666458944479,
+                  "output_tokens_per_second": 50809.78375714114
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212141.1599677,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18050000653602183,
+                  "latency_ms": 0.2598999999463558,
+                  "tpot_ms": 0.005293332894022266,
+                  "output_tokens_per_second": 61562.13929704675
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212141.6349545,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1466000103391707,
+                  "latency_ms": 0.22570000146515667,
+                  "tpot_ms": 0.005273332741732399,
+                  "output_tokens_per_second": 70890.5622336474
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212142.1035809,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17889999435283244,
+                  "latency_ms": 0.2722000062931329,
+                  "tpot_ms": 0.006220000796020031,
+                  "output_tokens_per_second": 58780.307237647736
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 6,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212142.5762746,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16369999502785504,
+                  "latency_ms": 0.281100015854463,
+                  "tpot_ms": 0.007826668055107197,
+                  "output_tokens_per_second": 56919.24260966195
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 7,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212143.0513039,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14150000060908496,
+                  "latency_ms": 0.21930001094006002,
+                  "tpot_ms": 0.005186667355398337,
+                  "output_tokens_per_second": 72959.4126849961
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 8,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212143.5328725,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16870000399649143,
+                  "latency_ms": 0.2872000040952116,
+                  "tpot_ms": 0.007900000006581346,
+                  "output_tokens_per_second": 55710.30561230679
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 9,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212144.0061758,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17030001617968082,
+                  "latency_ms": 0.24950000806711614,
+                  "tpot_ms": 0.0052799994591623545,
+                  "output_tokens_per_second": 64128.25443955881
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 10,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212144.4955711,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17460001981817186,
+                  "latency_ms": 0.294400000711903,
+                  "tpot_ms": 0.007986665392915407,
+                  "output_tokens_per_second": 54347.825955535394
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.16619999951217324,
+                  "p95": 0.18010000349022448,
+                  "p99": 0.18042000592686236,
+                  "mean": 0.1633166684769094,
+                  "stddev": 0.01626436625828991
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.26605000311974436,
+                  "p95": 0.28567500703502446,
+                  "p99": 0.2868950046831742,
+                  "mean": 0.25756667309906334,
+                  "stddev": 0.02874492503218572
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.005756666845021149,
+                  "p95": 0.00788166701871281,
+                  "p99": 0.007896333409007639,
+                  "mean": 0.006283333641476929,
+                  "stddev": 0.0012808108789463056
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 60171.223267347246,
+                  "p95": 72442.20007215893,
+                  "p99": 72855.97016242867,
+                  "mean": 62803.66161255113,
+                  "stddev": 7364.890846912394
+                }
+              },
+              "run_started_at": "2026-12-11T18:25:46.165412+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 129.66,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q4_k_m__batch_default__cache_off__ctx_128__c2",
+        "quantization": {
+          "id": "q4_k_m",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q4_K_M"
+        },
+        "batching": {
+          "id": "batch_default",
+          "llama_cpp_batching": {
+            "n_batch": 512,
+            "n_ubatch": 512,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 2
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 32.0,
+        "latency_ms_p95_mean": 0.33648750104475766,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 130.2,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q4_k_m__batch_default__cache_off__ctx_128__c2__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212144.9707022,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18510001245886087,
+                  "latency_ms": 0.3034000110346824,
+                  "tpot_ms": 0.007886666571721435,
+                  "output_tokens_per_second": 52735.66057375984
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212144.9737288,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17469999147579074,
+                  "latency_ms": 0.29349999385885894,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 54514.48154950978
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212145.4700616,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17369998386129737,
+                  "latency_ms": 0.29269998776726425,
+                  "tpot_ms": 0.007933333593731126,
+                  "output_tokens_per_second": 54663.4802483222
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212145.9587479,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.15499998698942363,
+                  "latency_ms": 0.23509998572990298,
+                  "tpot_ms": 0.005339999916031957,
+                  "output_tokens_per_second": 68056.150451586
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212146.4423125,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.15830001211725175,
+                  "latency_ms": 0.23790000705048442,
+                  "tpot_ms": 0.005306666328882177,
+                  "output_tokens_per_second": 67255.14722916618
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212146.9151988,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.142700009746477,
+                  "latency_ms": 0.22360001457855105,
+                  "tpot_ms": 0.005393333655471603,
+                  "output_tokens_per_second": 71556.34596069838
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212147.3796432,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14220000593923032,
+                  "latency_ms": 0.2212999970652163,
+                  "tpot_ms": 0.005273332741732399,
+                  "output_tokens_per_second": 72300.0461463398
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212147.8385197,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16750002396292984,
+                  "latency_ms": 0.292200013063848,
+                  "tpot_ms": 0.008313332606727878,
+                  "output_tokens_per_second": 54757.01329453354
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212148.3063601,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20710000535473228,
+                  "latency_ms": 0.32530000316910446,
+                  "tpot_ms": 0.007879999854291478,
+                  "output_tokens_per_second": 49185.36687404376
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212148.7704661,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17710000975057483,
+                  "latency_ms": 0.295300007564947,
+                  "tpot_ms": 0.007879999854291478,
+                  "output_tokens_per_second": 54182.18621779422
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212149.2395769,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19550000433810055,
+                  "latency_ms": 0.31370000215247273,
+                  "tpot_ms": 0.007879999854291478,
+                  "output_tokens_per_second": 51004.14373673883
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212149.707212,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17289997776970267,
+                  "latency_ms": 0.2930999908130616,
+                  "tpot_ms": 0.008013334202890595,
+                  "output_tokens_per_second": 54588.87922724214
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.1629000180400908,
+                  "p95": 0.1996000064536929,
+                  "p99": 0.2056000055745244,
+                  "mean": 0.16581667781186601,
+                  "stddev": 0.024425757563951527
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.2650500100571662,
+                  "p95": 0.3178000042680651,
+                  "p99": 0.3238000033888966,
+                  "mean": 0.26593334041535854,
+                  "stddev": 0.04392460238312417
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.00663666675488154,
+                  "p95": 0.008204999418618778,
+                  "p99": 0.008291665969106058,
+                  "mean": 0.006674444173566169,
+                  "stddev": 0.001487807644247438
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 61006.08026184986,
+                  "p95": 72114.12109992944,
+                  "p99": 72262.86113705773,
+                  "mean": 61539.350953762645,
+                  "stddev": 10015.50774325863
+                }
+              },
+              "run_started_at": "2026-12-11T18:25:51.459281+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 130.06,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q4_k_m__batch_default__cache_off__ctx_128__c2__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212150.6529489,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16489997506141663,
+                  "latency_ms": 0.2640000020619482,
+                  "tpot_ms": 0.006606668466702104,
+                  "output_tokens_per_second": 60606.06013270244
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212150.6570782,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18030000501312315,
+                  "latency_ms": 0.3060000017285347,
+                  "tpot_ms": 0.008379999781027436,
+                  "output_tokens_per_second": 52287.58140398399
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212151.1478942,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14790002023801208,
+                  "latency_ms": 0.22849999368190765,
+                  "tpot_ms": 0.005373331562926372,
+                  "output_tokens_per_second": 70021.88377420012
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212151.6314809,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19150000298395753,
+                  "latency_ms": 0.3459000145085156,
+                  "tpot_ms": 0.010293334101637205,
+                  "output_tokens_per_second": 46256.14145386542
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212152.1064716,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.21070000366307795,
+                  "latency_ms": 0.3735999925993383,
+                  "tpot_ms": 0.010859999262417356,
+                  "output_tokens_per_second": 42826.553310880176
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212152.5861173,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1723000023048371,
+                  "latency_ms": 0.2911000046879053,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 54963.9290358444
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212153.0642765,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19810002413578331,
+                  "latency_ms": 0.27889999910257757,
+                  "tpot_ms": 0.0053866649977862835,
+                  "output_tokens_per_second": 57368.23252593596
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212153.584877,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1804000057745725,
+                  "latency_ms": 0.29990001348778605,
+                  "tpot_ms": 0.007966667180880904,
+                  "output_tokens_per_second": 53351.114639585125
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212154.0737815,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19869999960064888,
+                  "latency_ms": 0.2857999934349209,
+                  "tpot_ms": 0.005806666255618135,
+                  "output_tokens_per_second": 55983.20632447228
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212154.5466954,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16519997734576464,
+                  "latency_ms": 0.2832000027410686,
+                  "tpot_ms": 0.007866668359686932,
+                  "output_tokens_per_second": 56497.17459441161
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212155.0377862,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1677999971434474,
+                  "latency_ms": 0.2465000143274665,
+                  "tpot_ms": 0.0052466678122679395,
+                  "output_tokens_per_second": 64908.71833680533
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212155.524807,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16980001237243414,
+                  "latency_ms": 0.2941999991890043,
+                  "tpot_ms": 0.00829333245443801,
+                  "output_tokens_per_second": 54384.772413683946
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.1892500149551779,
+                  "p95": 0.20770000264747068,
+                  "p99": 0.2101000034599565,
+                  "mean": 0.18756666880411407,
+                  "stddev": 0.0176338019873048
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.2884499990614131,
+                  "p95": 0.35517499782145023,
+                  "p99": 0.3699149936437607,
+                  "mean": 0.30208333434226614,
+                  "stddev": 0.03577492771428116
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.007893334259279072,
+                  "p95": 0.010136666242033243,
+                  "p99": 0.010715332658340532,
+                  "mean": 0.007634444369210138,
+                  "stddev": 0.0019515804565312669
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 55473.56768015834,
+                  "p95": 57150.468043054876,
+                  "p99": 57324.67962935974,
+                  "mean": 53498.36840518826,
+                  "stddev": 5407.407796706325
+                }
+              },
+              "run_started_at": "2026-12-11T18:25:57.141089+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 130.2,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q4_k_m__batch_small__cache_off__ctx_128__c1",
+        "quantization": {
+          "id": "q4_k_m",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q4_K_M"
+        },
+        "batching": {
+          "id": "batch_small",
+          "llama_cpp_batching": {
+            "n_batch": 128,
+            "n_ubatch": 64,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 1
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 26.666666666666664,
+        "latency_ms_p95_mean": 0.3186099886079319,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 131.48,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q4_k_m__batch_small__cache_off__ctx_128__c1__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212161.557322,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17169999773614109,
+                  "latency_ms": 0.2511999919079244,
+                  "tpot_ms": 0.005299999611452222,
+                  "output_tokens_per_second": 63694.269567750176
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212164.1213846,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17499999376013875,
+                  "latency_ms": 0.29379999614320695,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 54458.81623565822
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212164.6271197,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1714999962132424,
+                  "latency_ms": 0.28979999478906393,
+                  "tpot_ms": 0.007886666571721435,
+                  "output_tokens_per_second": 55210.49098584658
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212165.0863037,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17029998707585037,
+                  "latency_ms": 0.28780000866390765,
+                  "tpot_ms": 0.007833334772537151,
+                  "output_tokens_per_second": 55594.16093932357
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212165.542267,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17159999697469175,
+                  "latency_ms": 0.29159997939132154,
+                  "tpot_ms": 0.00799999882777532,
+                  "output_tokens_per_second": 54869.68837720084
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212165.9914285,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16739999409765005,
+                  "latency_ms": 0.28639999800361693,
+                  "tpot_ms": 0.007933333593731126,
+                  "output_tokens_per_second": 55865.92217712913
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 6,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212166.4438376,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18360000103712082,
+                  "latency_ms": 0.30369998421519995,
+                  "tpot_ms": 0.008006665545205275,
+                  "output_tokens_per_second": 52683.57205004824
+                }
+              ],
+              "summary": {
+                "measured_requests": 4,
+                "successful_requests": 4,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 1.3333333333333333,
+                "ttft_ms": {
+                  "count": 4,
+                  "p50": 0.17154999659396708,
+                  "p95": 0.1744899942423217,
+                  "p99": 0.17489799385657534,
+                  "mean": 0.17209999350598082,
+                  "stddev": 0.0020215520362023465
+                },
+                "latency_ms": {
+                  "count": 4,
+                  "p50": 0.29069998709019274,
+                  "p95": 0.29346999363042414,
+                  "p99": 0.2937339956406504,
+                  "mean": 0.290749994746875,
+                  "stddev": 0.002557987504723448
+                },
+                "tpot_ms": {
+                  "count": 4,
+                  "p50": 0.007903333365296323,
+                  "p95": 0.007987999027439704,
+                  "p99": 0.007997598867708197,
+                  "mean": 0.00791000008272628,
+                  "stddev": 0.0000698135568389481
+                },
+                "throughput_tokens_per_second": {
+                  "count": 4,
+                  "p50": 55040.08968152371,
+                  "p95": 55536.61044630202,
+                  "p99": 55582.65084071926,
+                  "mean": 55033.2891345073,
+                  "stddev": 483.99793279835603
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:08.045265+00:00"
+            },
+            "successful_output_tokens_per_second": 21.333333333333332,
+            "peak_process_rss_mb": 131.41,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q4_k_m__batch_small__cache_off__ctx_128__c1__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212166.8968005,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16560000949539244,
+                  "latency_ms": 0.28279999969527125,
+                  "tpot_ms": 0.007813332679991921,
+                  "output_tokens_per_second": 56577.08634102074
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212167.3402172,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.21239998750388622,
+                  "latency_ms": 0.28989999555051327,
+                  "tpot_ms": 0.00516666720310847,
+                  "output_tokens_per_second": 55191.44617307212
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212167.7839893,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16689999029040337,
+                  "latency_ms": 0.28509998810477555,
+                  "tpot_ms": 0.007879999854291478,
+                  "output_tokens_per_second": 56120.66175926997
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212168.236046,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19459999748505652,
+                  "latency_ms": 0.34459997550584376,
+                  "tpot_ms": 0.009999998534719149,
+                  "output_tokens_per_second": 46430.64752547746
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212168.6808373,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16480000340379775,
+                  "latency_ms": 0.30690000858157873,
+                  "tpot_ms": 0.009473333678518733,
+                  "output_tokens_per_second": 52134.24422484809
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212169.1371112,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17519999528303742,
+                  "latency_ms": 0.25839998852461576,
+                  "tpot_ms": 0.005546666216105223,
+                  "output_tokens_per_second": 61919.50739376989
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 6,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212169.6092683,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19730001804418862,
+                  "latency_ms": 0.3412000078242272,
+                  "tpot_ms": 0.009593332652002573,
+                  "output_tokens_per_second": 46893.31662689342
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 7,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212170.0600295,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1674999948590994,
+                  "latency_ms": 0.288500013994053,
+                  "tpot_ms": 0.008066667942330241,
+                  "output_tokens_per_second": 55459.26940693256
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 8,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212170.5275571,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14699998428113759,
+                  "latency_ms": 0.22629997693002224,
+                  "tpot_ms": 0.00528666617659231,
+                  "output_tokens_per_second": 70702.61436636209
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 9,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212171.0082024,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.218700006371364,
+                  "latency_ms": 0.3375000087544322,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 47407.40617770393
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 10,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212171.474543,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16870000399649143,
+                  "latency_ms": 0.24950000806711614,
+                  "tpot_ms": 0.005386666938041647,
+                  "output_tokens_per_second": 64128.25443955881
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.1713499950710684,
+                  "p95": 0.1966250129044056,
+                  "p99": 0.197165017016232,
+                  "mean": 0.17439999889271954,
+                  "stddev": 0.019097756853928085
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.29770001128781587,
+                  "p95": 0.3437499835854396,
+                  "p99": 0.34442997712176293,
+                  "mean": 0.2943166618933901,
+                  "stddev": 0.04655085524340917
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.008770000810424488,
+                  "p95": 0.009898332064040005,
+                  "p99": 0.00997966524058332,
+                  "mean": 0.007994444200044705,
+                  "stddev": 0.0021021275752235963
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 53796.75681589032,
+                  "p95": 68506.83762321403,
+                  "p99": 70263.45901773249,
+                  "mean": 55589.93325738059,
+                  "stddev": 9380.182884331245
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:13.385273+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 131.48,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q4_k_m__batch_small__cache_off__ctx_128__c2",
+        "quantization": {
+          "id": "q4_k_m",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q4_K_M"
+        },
+        "batching": {
+          "id": "batch_small",
+          "llama_cpp_batching": {
+            "n_batch": 128,
+            "n_ubatch": 64,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 2
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 32.0,
+        "latency_ms_p95_mean": 0.3378125074959826,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 132.07,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q4_k_m__batch_small__cache_off__ctx_128__c2__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212171.9277286,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14360001659952104,
+                  "latency_ms": 0.22350001381710172,
+                  "tpot_ms": 0.005326666481172045,
+                  "output_tokens_per_second": 71588.3624646815
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212171.9310334,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14210000517778099,
+                  "latency_ms": 0.221800000872463,
+                  "tpot_ms": 0.005313333046312134,
+                  "output_tokens_per_second": 72137.06013103285
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212172.3978703,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14669998199678957,
+                  "latency_ms": 0.22849999368190765,
+                  "tpot_ms": 0.005453334112341206,
+                  "output_tokens_per_second": 70021.88377420012
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212172.8480368,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16900000628083944,
+                  "latency_ms": 0.3073000116273761,
+                  "tpot_ms": 0.009220000356435776,
+                  "output_tokens_per_second": 52066.38267036963
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212173.2901776,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1996000064536929,
+                  "latency_ms": 0.31980001949705184,
+                  "tpot_ms": 0.008013334202890595,
+                  "output_tokens_per_second": 50031.26649323891
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212173.7418508,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1771999814081937,
+                  "latency_ms": 0.2950999769382179,
+                  "tpot_ms": 0.00785999970200161,
+                  "output_tokens_per_second": 54218.91308161559
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212174.1833392,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17400001524947584,
+                  "latency_ms": 0.2935999946203083,
+                  "tpot_ms": 0.007973331958055496,
+                  "output_tokens_per_second": 54495.91380507907
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212174.6337781,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17660000594332814,
+                  "latency_ms": 0.2936999953817576,
+                  "tpot_ms": 0.007806665962561965,
+                  "output_tokens_per_second": 54477.35870476557
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212175.0880829,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16510000568814576,
+                  "latency_ms": 0.2460000105202198,
+                  "tpot_ms": 0.005393333655471603,
+                  "output_tokens_per_second": 65040.64762503289
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212175.5427565,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19869999960064888,
+                  "latency_ms": 0.31659999513067305,
+                  "tpot_ms": 0.00785999970200161,
+                  "output_tokens_per_second": 50536.955925713715
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212175.9883634,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17139999545179307,
+                  "latency_ms": 0.3077999863307923,
+                  "tpot_ms": 0.009093332725266615,
+                  "output_tokens_per_second": 51981.80867625126
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212176.4438679,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17179999849759042,
+                  "latency_ms": 0.25260000256821513,
+                  "tpot_ms": 0.005386666938041647,
+                  "output_tokens_per_second": 63341.250345708795
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 6,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212176.898469,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14170000213198364,
+                  "latency_ms": 0.22280000848695636,
+                  "tpot_ms": 0.005406667090331514,
+                  "output_tokens_per_second": 71813.2827222792
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.17689999367576092,
+                  "p95": 0.1993750047404319,
+                  "p99": 0.1995550061110407,
+                  "mean": 0.18186666905724755,
+                  "stddev": 0.014073757345023651
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.29439998615998775,
+                  "p95": 0.31900001340545714,
+                  "p99": 0.3196400182787329,
+                  "mean": 0.29413333201470476,
+                  "stddev": 0.026388456066227896
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.00785999970200161,
+                  "p95": 0.00800333364168182,
+                  "p99": 0.008011334090648841,
+                  "mean": 0.007484444197163814,
+                  "stddev": 0.0010273645817340496
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 54348.13589319058,
+                  "p95": 62404.46417004443,
+                  "p99": 64513.4109340352,
+                  "mean": 54800.17593924096,
+                  "stddev": 5409.610992635737
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:18.415235+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 131.81,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q4_k_m__batch_small__cache_off__ctx_128__c2__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212177.8021182,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.3878000134136528,
+                  "latency_ms": 0.519900000654161,
+                  "tpot_ms": 0.00880666581603388,
+                  "output_tokens_per_second": 30775.149028405653
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212177.8063537,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17809998826123774,
+                  "latency_ms": 0.3167999966535717,
+                  "tpot_ms": 0.0092466672261556,
+                  "output_tokens_per_second": 50505.0510385465
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212178.2778488,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.172399973962456,
+                  "latency_ms": 0.29449997236952186,
+                  "tpot_ms": 0.008139999893804392,
+                  "output_tokens_per_second": 54329.376913910564
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212178.7241708,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17250000382773578,
+                  "latency_ms": 0.29219998396001756,
+                  "tpot_ms": 0.007979998675485453,
+                  "output_tokens_per_second": 54757.0187484655
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212179.1696465,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17179999849759042,
+                  "latency_ms": 0.2544999879319221,
+                  "tpot_ms": 0.005513332628955443,
+                  "output_tokens_per_second": 62868.372332811065
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212179.6154122,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16500000492669642,
+                  "latency_ms": 0.2820999943651259,
+                  "tpot_ms": 0.007806665962561965,
+                  "output_tokens_per_second": 56717.47720523163
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212180.0624563,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20330000552348793,
+                  "latency_ms": 0.3270000161137432,
+                  "tpot_ms": 0.008246667372683683,
+                  "output_tokens_per_second": 48929.66119743121
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212180.5048551,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20470001618377864,
+                  "latency_ms": 0.32550000469200313,
+                  "tpot_ms": 0.008053332567214966,
+                  "output_tokens_per_second": 49155.14522078005
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212180.9522225,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17260000458918512,
+                  "latency_ms": 0.2911000046879053,
+                  "tpot_ms": 0.007900000006581346,
+                  "output_tokens_per_second": 54963.9290358444
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212181.399826,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20840001525357366,
+                  "latency_ms": 0.3664999967440963,
+                  "tpot_ms": 0.010539998766034842,
+                  "output_tokens_per_second": 43656.20775481694
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212181.8511526,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17059998936019838,
+                  "latency_ms": 0.2916999801527709,
+                  "tpot_ms": 0.008073332719504833,
+                  "output_tokens_per_second": 54850.87791785376
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212182.3080086,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1669999910518527,
+                  "latency_ms": 0.24539997684769332,
+                  "tpot_ms": 0.005226665719722708,
+                  "output_tokens_per_second": 65199.68015290542
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 6,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212182.7676073,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16759999562054873,
+                  "latency_ms": 0.29319999157451093,
+                  "tpot_ms": 0.00837333306359748,
+                  "output_tokens_per_second": 54570.260776879724
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.18795000505633652,
+                  "p95": 0.2074750154861249,
+                  "p99": 0.2082150153000839,
+                  "mean": 0.18763334082905203,
+                  "stddev": 0.019783500089319922
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.3083000046899542,
+                  "p95": 0.356625001586508,
+                  "p99": 0.3645249977125786,
+                  "mean": 0.30778333408913267,
+                  "stddev": 0.039769058715589764
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.007976666286898155,
+                  "p95": 0.009966665917697052,
+                  "p99": 0.010425332196367284,
+                  "mean": 0.008009999550672041,
+                  "stddev": 0.001596594851788176
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 52059.53712831222,
+                  "p95": 61330.64855091621,
+                  "p99": 62560.82757643209,
+                  "mean": 52715.132124485885,
+                  "stddev": 6829.810364151725
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:24.289959+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 132.07,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q8_0__batch_default__cache_off__ctx_128__c1",
+        "quantization": {
+          "id": "q8_0",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct-q8_0.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q8_0"
+        },
+        "batching": {
+          "id": "batch_default",
+          "llama_cpp_batching": {
+            "n_batch": 512,
+            "n_ubatch": 512,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 1
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 24.0,
+        "latency_ms_p95_mean": 0.3550074834492989,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 132.13,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q8_0__batch_default__cache_off__ctx_128__c1__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212189.1619199,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18539998563937843,
+                  "latency_ms": 0.304899993352592,
+                  "tpot_ms": 0.007966667180880904,
+                  "output_tokens_per_second": 52476.222856119595
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212191.8222498,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1773000112734735,
+                  "latency_ms": 0.2961000136565417,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 54035.79622444409
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212192.3499936,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.2069000038318336,
+                  "latency_ms": 0.31609999132342637,
+                  "tpot_ms": 0.007279999166106184,
+                  "output_tokens_per_second": 50616.8947775426
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212192.8464558,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19979997887276113,
+                  "latency_ms": 0.3176999744027853,
+                  "tpot_ms": 0.00785999970200161,
+                  "output_tokens_per_second": 50361.98076527049
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212193.3576539,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16609998419880867,
+                  "latency_ms": 0.24659998598508537,
+                  "tpot_ms": 0.00536666678575178,
+                  "output_tokens_per_second": 64882.40433625855
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212193.8579214,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20379998022690415,
+                  "latency_ms": 0.3530999820213765,
+                  "tpot_ms": 0.009953333452964822,
+                  "output_tokens_per_second": 45312.94481638169
+                }
+              ],
+              "summary": {
+                "measured_requests": 3,
+                "successful_requests": 3,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 1.0,
+                "ttft_ms": {
+                  "count": 3,
+                  "p50": 0.19979997887276113,
+                  "p95": 0.20619000133592635,
+                  "p99": 0.20675800333265215,
+                  "mean": 0.1946666646593561,
+                  "stddev": 0.015453254543102016
+                },
+                "latency_ms": {
+                  "count": 3,
+                  "p50": 0.31609999132342637,
+                  "p95": 0.3175399760948494,
+                  "p99": 0.3176679747411981,
+                  "mean": 0.30996665979425114,
+                  "stddev": 0.012035484734521389
+                },
+                "tpot_ms": {
+                  "count": 3,
+                  "p50": 0.00785999970200161,
+                  "p95": 0.007914000113184253,
+                  "p99": 0.007918800149733821,
+                  "mean": 0.007686666342326336,
+                  "stddev": 0.00035345955619744436
+                },
+                "throughput_tokens_per_second": {
+                  "count": 3,
+                  "p50": 50616.8947775426,
+                  "p95": 53693.90607975394,
+                  "p99": 53967.41819550606,
+                  "mean": 51671.55725575239,
+                  "stddev": 2051.4542925016526
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:35.649838+00:00"
+            },
+            "successful_output_tokens_per_second": 16.0,
+            "peak_process_rss_mb": 132.1,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q8_0__batch_default__cache_off__ctx_128__c1__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212194.3707026,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17279997700825334,
+                  "latency_ms": 0.29070000164210796,
+                  "tpot_ms": 0.007860001642256975,
+                  "output_tokens_per_second": 55039.55937261473
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212194.8999385,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17490002210251987,
+                  "latency_ms": 0.3085000207647681,
+                  "tpot_ms": 0.008906666577483216,
+                  "output_tokens_per_second": 51863.85388349789
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212195.4120426,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1506999833509326,
+                  "latency_ms": 0.22899999748915434,
+                  "tpot_ms": 0.005220000942548116,
+                  "output_tokens_per_second": 69868.9963992588
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212195.9166888,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20390001009218395,
+                  "latency_ms": 0.37200000951997936,
+                  "tpot_ms": 0.011206666628519693,
+                  "output_tokens_per_second": 43010.751587469174
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212196.4178664,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16980001237243414,
+                  "latency_ms": 0.28909998945891857,
+                  "tpot_ms": 0.007953331805765629,
+                  "output_tokens_per_second": 55344.17358487527
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212196.9216044,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.22989997523836792,
+                  "latency_ms": 0.3992999845650047,
+                  "tpot_ms": 0.01129333395510912,
+                  "output_tokens_per_second": 40070.12426366687
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 6,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212197.4259289,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16840000171214342,
+                  "latency_ms": 0.28700000257231295,
+                  "tpot_ms": 0.007906666724011302,
+                  "output_tokens_per_second": 55749.12842019441
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 7,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212197.9320028,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.169299979461357,
+                  "latency_ms": 0.2868000010494143,
+                  "tpot_ms": 0.007833334772537151,
+                  "output_tokens_per_second": 55788.0053746697
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 8,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212198.4510789,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17059998936019838,
+                  "latency_ms": 0.30509999487549067,
+                  "tpot_ms": 0.008966667034352819,
+                  "output_tokens_per_second": 52441.82323414819
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 9,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212198.9447302,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1756999990902841,
+                  "latency_ms": 0.2945999731309712,
+                  "tpot_ms": 0.007926664936045805,
+                  "output_tokens_per_second": 54310.93502811296
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.16954999591689557,
+                  "p95": 0.22339998395182192,
+                  "p99": 0.22859997698105872,
+                  "mean": 0.18199999370456985,
+                  "stddev": 0.02915064076595948
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.28804999601561576,
+                  "p95": 0.39247499080374837,
+                  "p99": 0.39793498581275344,
+                  "mean": 0.31053333077579737,
+                  "stddev": 0.06305843711010327
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.007929999264888465,
+                  "p95": 0.011271667123461762,
+                  "p99": 0.011289000588779647,
+                  "mean": 0.008568889138081836,
+                  "stddev": 0.0023218101290161546
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 55546.65100253484,
+                  "p95": 66348.74864311152,
+                  "p99": 69164.94684802934,
+                  "mean": 53305.19660502238,
+                  "stddev": 10693.893313027804
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:40.858016+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 132.13,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q8_0__batch_default__cache_off__ctx_128__c2",
+        "quantization": {
+          "id": "q8_0",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct-q8_0.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q8_0"
+        },
+        "batching": {
+          "id": "batch_default",
+          "llama_cpp_batching": {
+            "n_batch": 512,
+            "n_ubatch": 512,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 2
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 26.666666666666668,
+        "latency_ms_p95_mean": 0.3677099972264841,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 132.23,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q8_0__batch_default__cache_off__ctx_128__c2__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212199.4441888,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1652000064495951,
+                  "latency_ms": 0.28450001263991,
+                  "tpot_ms": 0.007953333746020993,
+                  "output_tokens_per_second": 56239.01331860785
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212199.448485,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17139999545179307,
+                  "latency_ms": 0.2919000107795,
+                  "tpot_ms": 0.008033334355180463,
+                  "output_tokens_per_second": 54813.29019917827
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212199.9449152,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17169999773614109,
+                  "latency_ms": 0.2908000024035573,
+                  "tpot_ms": 0.00794000031116108,
+                  "output_tokens_per_second": 55020.632282512925
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212200.43381,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16930000856518745,
+                  "latency_ms": 0.2872000040952116,
+                  "tpot_ms": 0.00785999970200161,
+                  "output_tokens_per_second": 55710.30561230679
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212200.917202,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.2238999877590686,
+                  "latency_ms": 0.3887999919243157,
+                  "tpot_ms": 0.010993333611016473,
+                  "output_tokens_per_second": 41152.26422925076
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212201.4117341,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17499999376013875,
+                  "latency_ms": 0.29230001382529736,
+                  "tpot_ms": 0.00782000133767724,
+                  "output_tokens_per_second": 54738.279997355465
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212201.9578401,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.2046999870799482,
+                  "latency_ms": 0.325599976349622,
+                  "tpot_ms": 0.008059999284644922,
+                  "output_tokens_per_second": 49140.05270940056
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212202.4561119,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20820001373067498,
+                  "latency_ms": 0.3409000055398792,
+                  "tpot_ms": 0.008846666120613614,
+                  "output_tokens_per_second": 46934.5841595426
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212202.959302,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16670001787133515,
+                  "latency_ms": 0.2476000227034092,
+                  "tpot_ms": 0.005393333655471603,
+                  "output_tokens_per_second": 64620.34948666302
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212203.4714269,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16540000797249377,
+                  "latency_ms": 0.24580000899732113,
+                  "tpot_ms": 0.005360000068321824,
+                  "output_tokens_per_second": 65093.56962706367
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212203.9696982,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18400000408291817,
+                  "latency_ms": 0.30980000155977905,
+                  "tpot_ms": 0.008386666498457393,
+                  "output_tokens_per_second": 51646.223109888
+                }
+              ],
+              "summary": {
+                "measured_requests": 5,
+                "successful_requests": 5,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 1.6666666666666667,
+                "ttft_ms": {
+                  "count": 5,
+                  "p50": 0.2046999870799482,
+                  "p95": 0.22075999295338988,
+                  "p99": 0.22327198879793286,
+                  "mean": 0.19570000004023314,
+                  "stddev": 0.02398946978421518
+                },
+                "latency_ms": {
+                  "count": 5,
+                  "p50": 0.325599976349622,
+                  "p95": 0.3792199946474284,
+                  "p99": 0.38688399246893823,
+                  "mean": 0.3190400020685047,
+                  "stddev": 0.0529293085680146
+                },
+                "tpot_ms": {
+                  "count": 5,
+                  "p50": 0.008059999284644922,
+                  "p95": 0.0105640001129359,
+                  "p99": 0.010907466911400359,
+                  "mean": 0.00822266680188477,
+                  "stddev": 0.002016165665788701
+                },
+                "throughput_tokens_per_second": {
+                  "count": 5,
+                  "p50": 49140.05270940056,
+                  "p95": 62643.93558880151,
+                  "p99": 64225.066707090715,
+                  "mean": 51317.10611644248,
+                  "stddev": 8887.502260508682
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:45.932334+00:00"
+            },
+            "successful_output_tokens_per_second": 26.666666666666668,
+            "peak_process_rss_mb": 132.18,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q8_0__batch_default__cache_off__ctx_128__c2__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212204.9396546,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17129999469034374,
+                  "latency_ms": 0.29009999707341194,
+                  "tpot_ms": 0.007920000158871213,
+                  "output_tokens_per_second": 55153.39593730186
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212204.943195,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1799000019673258,
+                  "latency_ms": 0.2972999936901033,
+                  "tpot_ms": 0.007826666114851832,
+                  "output_tokens_per_second": 53817.69370865822
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212205.4496489,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17680000746622682,
+                  "latency_ms": 0.29520000680349767,
+                  "tpot_ms": 0.007893333289151391,
+                  "output_tokens_per_second": 54200.54075625592
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212205.9370454,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.169599981745705,
+                  "latency_ms": 0.25049998657777905,
+                  "tpot_ms": 0.005393333655471603,
+                  "output_tokens_per_second": 63872.25891140747
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212206.4377887,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17389998538419604,
+                  "latency_ms": 0.32980000833049417,
+                  "tpot_ms": 0.010393334863086542,
+                  "output_tokens_per_second": 48514.249835816634
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212206.924306,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17100002150982618,
+                  "latency_ms": 0.28840001323260367,
+                  "tpot_ms": 0.007826666114851832,
+                  "output_tokens_per_second": 55478.49953493413
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212207.4258668,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18360000103712082,
+                  "latency_ms": 0.30769998556934297,
+                  "tpot_ms": 0.008273332302148143,
+                  "output_tokens_per_second": 51998.7024711584
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212207.9227997,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1832999987527728,
+                  "latency_ms": 0.36279999767430127,
+                  "tpot_ms": 0.011966666594768563,
+                  "output_tokens_per_second": 44101.43357929065
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212208.4312333,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1540999801363796,
+                  "latency_ms": 0.23519998649135232,
+                  "tpot_ms": 0.005406667090331514,
+                  "output_tokens_per_second": 68027.21479147823
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212208.9570189,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.22769998759031296,
+                  "latency_ms": 0.3741999971680343,
+                  "tpot_ms": 0.009766667305181423,
+                  "output_tokens_per_second": 42757.88380836146
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212209.4687508,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1750999945215881,
+                  "latency_ms": 0.2959999837912619,
+                  "tpot_ms": 0.008059999284644922,
+                  "output_tokens_per_second": 54054.05701401369
+                }
+              ],
+              "summary": {
+                "measured_requests": 5,
+                "successful_requests": 5,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 1.6666666666666667,
+                "ttft_ms": {
+                  "count": 5,
+                  "p50": 0.17389998538419604,
+                  "p95": 0.18354000058025122,
+                  "p99": 0.1835880009457469,
+                  "mean": 0.1731799973640591,
+                  "stddev": 0.012044798042484076
+                },
+                "latency_ms": {
+                  "count": 5,
+                  "p50": 0.30769998556934297,
+                  "p95": 0.35619999980553985,
+                  "p99": 0.361479998100549,
+                  "mean": 0.3047799982596189,
+                  "stddev": 0.047724546904797195
+                },
+                "tpot_ms": {
+                  "count": 5,
+                  "p50": 0.008273332302148143,
+                  "p95": 0.01165200024843216,
+                  "p99": 0.011903733325501282,
+                  "mean": 0.00877333339303732,
+                  "stddev": 0.002515074736488611
+                },
+                "throughput_tokens_per_second": {
+                  "count": 5,
+                  "p50": 51998.7024711584,
+                  "p95": 65517.47174016941,
+                  "p99": 67525.26618121646,
+                  "mean": 53624.0200425356,
+                  "stddev": 9087.383766615276
+                }
+              },
+              "run_started_at": "2026-12-11T18:26:51.426773+00:00"
+            },
+            "successful_output_tokens_per_second": 26.666666666666668,
+            "peak_process_rss_mb": 132.23,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q8_0__batch_small__cache_off__ctx_128__c1",
+        "quantization": {
+          "id": "q8_0",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct-q8_0.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q8_0"
+        },
+        "batching": {
+          "id": "batch_small",
+          "llama_cpp_batching": {
+            "n_batch": 128,
+            "n_ubatch": 64,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 1
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 24.0,
+        "latency_ms_p95_mean": 0.32672999586793594,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 132.74,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q8_0__batch_small__cache_off__ctx_128__c1__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212215.587878,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1824999926611781,
+                  "latency_ms": 0.31189998844638467,
+                  "tpot_ms": 0.008626666385680437,
+                  "output_tokens_per_second": 51298.49500699929
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212218.1223584,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19610000890679657,
+                  "latency_ms": 0.32210000790655613,
+                  "tpot_ms": 0.008399999933317304,
+                  "output_tokens_per_second": 49674.01306193613
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212218.686972,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1611999759916216,
+                  "latency_ms": 0.24269998539239168,
+                  "tpot_ms": 0.005433333960051338,
+                  "output_tokens_per_second": 65925.01426867238
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212219.1835673,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14280001050792634,
+                  "latency_ms": 0.221800000872463,
+                  "tpot_ms": 0.005266666024302443,
+                  "output_tokens_per_second": 72137.06013103285
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212219.6687508,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14980000560171902,
+                  "latency_ms": 0.23269999655894935,
+                  "tpot_ms": 0.005526666063815355,
+                  "output_tokens_per_second": 68758.05860163285
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212220.176025,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1745999907143414,
+                  "latency_ms": 0.29399999766610563,
+                  "tpot_ms": 0.007960000463450948,
+                  "output_tokens_per_second": 54421.769139505646
+                }
+              ],
+              "summary": {
+                "measured_requests": 3,
+                "successful_requests": 3,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 1.0,
+                "ttft_ms": {
+                  "count": 3,
+                  "p50": 0.1611999759916216,
+                  "p95": 0.19261000561527908,
+                  "p99": 0.19540200824849308,
+                  "mean": 0.1666999984687815,
+                  "stddev": 0.027072313214183238
+                },
+                "latency_ms": {
+                  "count": 3,
+                  "p50": 0.24269998539239168,
+                  "p95": 0.31416000565513963,
+                  "p99": 0.32051200745627284,
+                  "mean": 0.26219999805713695,
+                  "stddev": 0.05291701733094659
+                },
+                "tpot_ms": {
+                  "count": 3,
+                  "p50": 0.005433333960051338,
+                  "p95": 0.008103333335990707,
+                  "p99": 0.008340666613851985,
+                  "mean": 0.006366666639223695,
+                  "stddev": 0.0017628890390078084
+                },
+                "throughput_tokens_per_second": {
+                  "count": 3,
+                  "p50": 65925.01426867238,
+                  "p95": 71515.8555447968,
+                  "p99": 72012.81921378564,
+                  "mean": 62578.69582054712,
+                  "stddev": 11599.37525362083
+                }
+              },
+              "run_started_at": "2026-12-11T18:27:02.076996+00:00"
+            },
+            "successful_output_tokens_per_second": 16.0,
+            "peak_process_rss_mb": 132.73,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q8_0__batch_small__cache_off__ctx_128__c1__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 1,
+              "outcomes": [
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212220.6793353,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17789998673833907,
+                  "latency_ms": 0.29749999521300197,
+                  "tpot_ms": 0.00797333389831086,
+                  "output_tokens_per_second": 53781.513470426886
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212221.1650673,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18080000882036984,
+                  "latency_ms": 0.2975000243168324,
+                  "tpot_ms": 0.007780001033097506,
+                  "output_tokens_per_second": 53781.508209089334
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212221.6651836,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17030001617968082,
+                  "latency_ms": 0.28909998945891857,
+                  "tpot_ms": 0.00791999821861585,
+                  "output_tokens_per_second": 55344.17358487527
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212222.1594223,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16719999257475138,
+                  "latency_ms": 0.28670000028796494,
+                  "tpot_ms": 0.007966667180880904,
+                  "output_tokens_per_second": 55807.464192289524
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212222.6509504,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1702000154182315,
+                  "latency_ms": 0.29090000316500664,
+                  "tpot_ms": 0.00804666584978501,
+                  "output_tokens_per_second": 55001.71820529115
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212223.1284182,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16599998343735933,
+                  "latency_ms": 0.24449999909847975,
+                  "tpot_ms": 0.005233334377408028,
+                  "output_tokens_per_second": 65439.67304292511
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 6,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212223.6089034,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19019999308511615,
+                  "latency_ms": 0.30929999775253236,
+                  "tpot_ms": 0.00794000031116108,
+                  "output_tokens_per_second": 51729.712629359376
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 7,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212224.1024347,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17319998005405068,
+                  "latency_ms": 0.2930999908130616,
+                  "tpot_ms": 0.007993334050600728,
+                  "output_tokens_per_second": 54588.87922724214
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 8,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212224.5895559,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19729998894035816,
+                  "latency_ms": 0.34929998219013214,
+                  "tpot_ms": 0.010133332883318266,
+                  "output_tokens_per_second": 45805.899844824
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 9,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212225.0657503,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16969998250715435,
+                  "latency_ms": 0.29490000451914966,
+                  "tpot_ms": 0.00834666813413302,
+                  "output_tokens_per_second": 54255.67906005584
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 10,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212225.5410146,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14429999282583594,
+                  "latency_ms": 0.22449999232776463,
+                  "tpot_ms": 0.005346666633461912,
+                  "output_tokens_per_second": 71269.49018617507
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.17169999773614109,
+                  "p95": 0.19552498997654766,
+                  "p99": 0.19694498914759606,
+                  "mean": 0.17734999225164452,
+                  "stddev": 0.013140128254957863
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.2919999969890341,
+                  "p95": 0.3392999860807322,
+                  "p99": 0.34729998296825215,
+                  "mean": 0.2956333288845296,
+                  "stddev": 0.03402978537677238
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.007980000615740817,
+                  "p95": 0.009611666124934951,
+                  "p99": 0.010028999531641604,
+                  "mean": 0.007885555775525669,
+                  "stddev": 0.001557812321885715
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 54795.29871626665,
+                  "p95": 63031.62083026621,
+                  "p99": 64958.062600393336,
+                  "mean": 54728.89119032188,
+                  "stddev": 6396.765622357878
+                }
+              },
+              "run_started_at": "2026-12-11T18:27:07.166771+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 132.74,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    },
+    {
+      "spec": {
+        "id": "q8_0__batch_small__cache_off__ctx_128__c2",
+        "quantization": {
+          "id": "q8_0",
+          "model_config_path": "configs\\models\\qwen2.5-0.5b-instruct-q8_0.yaml",
+          "backend_type": "llama-cpp",
+          "precision_label": "Q8_0"
+        },
+        "batching": {
+          "id": "batch_small",
+          "llama_cpp_batching": {
+            "n_batch": 128,
+            "n_ubatch": 64,
+            "n_threads_batch": null
+          },
+          "vllm_batching": null
+        },
+        "cache": {
+          "id": "cache_off",
+          "llama_cpp_cache": null
+        },
+        "context": {
+          "id": "ctx_128",
+          "input_length_target": 128,
+          "output_target_tokens": 16
+        },
+        "concurrency": 2
+      },
+      "status": "completed",
+      "unavailable_reason": null,
+      "aggregate": {
+        "successful_output_tokens_per_second_mean": 32.0,
+        "latency_ms_p95_mean": 0.35608751204563305,
+        "failure_rate_mean": 0.0,
+        "peak_process_rss_mb_max": 133.12,
+        "peak_gpu_memory_used_mb_max": 723.02,
+        "repeats": [
+          {
+            "repeat_index": 0,
+            "run_id": "q8_0__batch_small__cache_off__ctx_128__c2__rep0",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212226.0289684,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17010001465678215,
+                  "latency_ms": 0.287600007141009,
+                  "tpot_ms": 0.007833332832281789,
+                  "output_tokens_per_second": 55632.821984442
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212226.0323268,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.2041999832727015,
+                  "latency_ms": 0.33019998227246106,
+                  "tpot_ms": 0.008399999933317304,
+                  "output_tokens_per_second": 48455.48412779068
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212226.527139,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17739998293109238,
+                  "latency_ms": 0.29639998683705926,
+                  "tpot_ms": 0.007933333593731126,
+                  "output_tokens_per_second": 53981.10900995324
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212227.0167823,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.25290000485256314,
+                  "latency_ms": 0.41199999395757914,
+                  "tpot_ms": 0.0106066659403344,
+                  "output_tokens_per_second": 38834.952025866805
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212227.5034475,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14590000500902534,
+                  "latency_ms": 0.24480000138282776,
+                  "tpot_ms": 0.006593333091586828,
+                  "output_tokens_per_second": 65359.47675497999
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212227.9914242,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17210000078193843,
+                  "latency_ms": 0.2772999869193882,
+                  "tpot_ms": 0.007013332409163316,
+                  "output_tokens_per_second": 57699.24541919016
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212228.4747696,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.14349998673424125,
+                  "latency_ms": 0.2224999770987779,
+                  "tpot_ms": 0.005266666024302443,
+                  "output_tokens_per_second": 71910.11976103202
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212228.9646175,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.2080000122077763,
+                  "latency_ms": 0.3600000054575503,
+                  "tpot_ms": 0.010133332883318266,
+                  "output_tokens_per_second": 44444.44377067281
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212229.4614835,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1677999971434474,
+                  "latency_ms": 0.28730000485666096,
+                  "tpot_ms": 0.007966667180880904,
+                  "output_tokens_per_second": 55690.91447799551
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212229.9363088,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1747000205796212,
+                  "latency_ms": 0.29490000451914966,
+                  "tpot_ms": 0.008013332262635231,
+                  "output_tokens_per_second": 54255.67906005584
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212230.4096828,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.16680001863278449,
+                  "latency_ms": 0.24900000425986946,
+                  "tpot_ms": 0.005479999041805665,
+                  "output_tokens_per_second": 64257.0270131464
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212230.883516,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1714999962132424,
+                  "latency_ms": 0.31659999513067305,
+                  "tpot_ms": 0.009673333261162043,
+                  "output_tokens_per_second": 50536.955925713715
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.16994999896269292,
+                  "p95": 0.19967501430073753,
+                  "p99": 0.20633501262636855,
+                  "mean": 0.16866667040934166,
+                  "stddev": 0.02344241878287919
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.28229999588802457,
+                  "p95": 0.34372500522295013,
+                  "p99": 0.35674500541063026,
+                  "mean": 0.2811333300390591,
+                  "stddev": 0.04737125090990715
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.0074899997950221096,
+                  "p95": 0.009603332728147507,
+                  "p99": 0.010027332852284115,
+                  "mean": 0.007497777308647831,
+                  "stddev": 0.0016408760815847785
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 56695.07994859284,
+                  "p95": 70272.45900951902,
+                  "p99": 71582.58761072942,
+                  "mean": 58226.64654065439,
+                  "stddev": 9492.528548290651
+                }
+              },
+              "run_started_at": "2026-12-11T18:27:12.516363+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 132.98,
+            "peak_gpu_memory_used_mb": 723.02
+          },
+          {
+            "repeat_index": 1,
+            "run_id": "q8_0__batch_small__cache_off__ctx_128__c2__rep1",
+            "closed_loop": {
+              "mode": "closed_loop",
+              "concurrency": 2,
+              "outcomes": [
+                {
+                  "client_id": 1,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212231.817529,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1472999865654856,
+                  "latency_ms": 0.2269999822601676,
+                  "tpot_ms": 0.005313333046312134,
+                  "output_tokens_per_second": 70484.58700610026
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 0,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212231.8216595,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17319998005405068,
+                  "latency_ms": 0.29239998548291624,
+                  "tpot_ms": 0.007946667028591037,
+                  "output_tokens_per_second": 54719.56496022062
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212232.3061184,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18289999570697546,
+                  "latency_ms": 0.3203000233042985,
+                  "tpot_ms": 0.009160001839821538,
+                  "output_tokens_per_second": 49953.16526967382
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 1,
+                  "phase": "warmup",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212232.7937544,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1677999971434474,
+                  "latency_ms": 0.2888999879360199,
+                  "tpot_ms": 0.008073332719504833,
+                  "output_tokens_per_second": 55382.48760170726
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212233.2844551,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17579999985173345,
+                  "latency_ms": 0.2941999991890043,
+                  "tpot_ms": 0.007893333289151391,
+                  "output_tokens_per_second": 54384.772413683946
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 2,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212233.7771976,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.20619999850168824,
+                  "latency_ms": 0.3265999839641154,
+                  "tpot_ms": 0.008026665697495142,
+                  "output_tokens_per_second": 48989.592117548826
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212234.2615683,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.21830000332556665,
+                  "latency_ms": 0.37780002458021045,
+                  "tpot_ms": 0.010633334750309587,
+                  "output_tokens_per_second": 42350.44721815007
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 3,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212234.7769408,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.19640001119114459,
+                  "latency_ms": 0.3404000017326325,
+                  "tpot_ms": 0.00959999936943253,
+                  "output_tokens_per_second": 47003.52502514737
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212235.2691894,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17399998614564538,
+                  "latency_ms": 0.3035999834537506,
+                  "tpot_ms": 0.008639999820540348,
+                  "output_tokens_per_second": 52700.92513834865
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 4,
+                  "phase": "steady",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212235.7624214,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.18160001491196454,
+                  "latency_ms": 0.26950001483783126,
+                  "tpot_ms": 0.005859999995057781,
+                  "output_tokens_per_second": 59369.198957661756
+                },
+                {
+                  "client_id": 1,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212236.2675737,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.17439998919144273,
+                  "latency_ms": 0.2933999930974096,
+                  "tpot_ms": 0.007933333593731126,
+                  "output_tokens_per_second": 54533.06195098633
+                },
+                {
+                  "client_id": 0,
+                  "request_index": 5,
+                  "phase": "cooldown",
+                  "scheduled_at_perf": null,
+                  "issued_at_perf": 212236.7904627,
+                  "queue_wait_ms": null,
+                  "success": true,
+                  "status_code": 200,
+                  "error": null,
+                  "ttft_ms": 0.1742999884299934,
+                  "latency_ms": 0.2950999769382179,
+                  "tpot_ms": 0.008053332567214966,
+                  "output_tokens_per_second": 54218.91308161559
+                }
+              ],
+              "summary": {
+                "measured_requests": 6,
+                "successful_requests": 6,
+                "failed_requests": 0,
+                "failure_rate": 0.0,
+                "empty_output_responses": 0,
+                "achieved_throughput_requests_per_second": 2.0,
+                "ttft_ms": {
+                  "count": 6,
+                  "p50": 0.18900001305155456,
+                  "p95": 0.21527500211959705,
+                  "p99": 0.21769500308437273,
+                  "mean": 0.19205000232129046,
+                  "stddev": 0.017929168540979867
+                },
+                "latency_ms": {
+                  "count": 6,
+                  "p50": 0.315099983708933,
+                  "p95": 0.36845001886831596,
+                  "p99": 0.37593002343783155,
+                  "mean": 0.3186833346262574,
+                  "stddev": 0.03814448882917778
+                },
+                "tpot_ms": {
+                  "count": 6,
+                  "p50": 0.008333332759017745,
+                  "p95": 0.010375000905090323,
+                  "p99": 0.010581667981265733,
+                  "mean": 0.008442222153664464,
+                  "stddev": 0.0016323220226593322
+                },
+                "throughput_tokens_per_second": {
+                  "count": 6,
+                  "p50": 50845.25862794874,
+                  "p95": 58123.0923216673,
+                  "p99": 59119.97763046286,
+                  "mean": 50799.74347842343,
+                  "stddev": 5982.99291608269
+                }
+              },
+              "run_started_at": "2026-12-11T18:27:18.306308+00:00"
+            },
+            "successful_output_tokens_per_second": 32.0,
+            "peak_process_rss_mb": 133.12,
+            "peak_gpu_memory_used_mb": 723.02
+          }
+        ]
+      }
+    }
+  ],
+  "rejections": [],
+  "constraint_checks": [
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c1",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c2",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q4_k_m__batch_small__cache_off__ctx_128__c1",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q4_k_m__batch_small__cache_off__ctx_128__c2",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q8_0__batch_default__cache_off__ctx_128__c1",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q8_0__batch_default__cache_off__ctx_128__c2",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q8_0__batch_small__cache_off__ctx_128__c1",
+      "satisfied": true,
+      "violations": []
+    },
+    {
+      "candidate_id": "q8_0__batch_small__cache_off__ctx_128__c2",
+      "satisfied": true,
+      "violations": []
+    }
+  ],
+  "ranked_feasible": [
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c2",
+      "rank": 1,
+      "successful_output_tokens_per_second": 32.0,
+      "supporting_run_ids": [
+        "q4_k_m__batch_default__cache_off__ctx_128__c2__rep0",
+        "q4_k_m__batch_default__cache_off__ctx_128__c2__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q4_k_m__batch_small__cache_off__ctx_128__c2",
+      "rank": 2,
+      "successful_output_tokens_per_second": 32.0,
+      "supporting_run_ids": [
+        "q4_k_m__batch_small__cache_off__ctx_128__c2__rep0",
+        "q4_k_m__batch_small__cache_off__ctx_128__c2__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q8_0__batch_small__cache_off__ctx_128__c2",
+      "rank": 3,
+      "successful_output_tokens_per_second": 32.0,
+      "supporting_run_ids": [
+        "q8_0__batch_small__cache_off__ctx_128__c2__rep0",
+        "q8_0__batch_small__cache_off__ctx_128__c2__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q8_0__batch_default__cache_off__ctx_128__c2",
+      "rank": 4,
+      "successful_output_tokens_per_second": 26.666666666666668,
+      "supporting_run_ids": [
+        "q8_0__batch_default__cache_off__ctx_128__c2__rep0",
+        "q8_0__batch_default__cache_off__ctx_128__c2__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q4_k_m__batch_small__cache_off__ctx_128__c1",
+      "rank": 5,
+      "successful_output_tokens_per_second": 26.666666666666664,
+      "supporting_run_ids": [
+        "q4_k_m__batch_small__cache_off__ctx_128__c1__rep0",
+        "q4_k_m__batch_small__cache_off__ctx_128__c1__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q8_0__batch_default__cache_off__ctx_128__c1",
+      "rank": 6,
+      "successful_output_tokens_per_second": 24.0,
+      "supporting_run_ids": [
+        "q8_0__batch_default__cache_off__ctx_128__c1__rep0",
+        "q8_0__batch_default__cache_off__ctx_128__c1__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q8_0__batch_small__cache_off__ctx_128__c1",
+      "rank": 7,
+      "successful_output_tokens_per_second": 24.0,
+      "supporting_run_ids": [
+        "q8_0__batch_small__cache_off__ctx_128__c1__rep0",
+        "q8_0__batch_small__cache_off__ctx_128__c1__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c1",
+      "rank": 8,
+      "successful_output_tokens_per_second": 21.333333333333332,
+      "supporting_run_ids": [
+        "q4_k_m__batch_default__cache_off__ctx_128__c1__rep0",
+        "q4_k_m__batch_default__cache_off__ctx_128__c1__rep1"
+      ]
+    }
+  ],
+  "pareto_frontier": [
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c1",
+      "successful_output_tokens_per_second": 21.333333333333332,
+      "latency_ms_p95": 0.3069725018576719,
+      "peak_memory_mb": 723.02,
+      "supporting_run_ids": [
+        "q4_k_m__batch_default__cache_off__ctx_128__c1__rep0",
+        "q4_k_m__batch_default__cache_off__ctx_128__c1__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c2",
+      "successful_output_tokens_per_second": 32.0,
+      "latency_ms_p95": 0.33648750104475766,
+      "peak_memory_mb": 723.02,
+      "supporting_run_ids": [
+        "q4_k_m__batch_default__cache_off__ctx_128__c2__rep0",
+        "q4_k_m__batch_default__cache_off__ctx_128__c2__rep1"
+      ]
+    },
+    {
+      "candidate_id": "q4_k_m__batch_small__cache_off__ctx_128__c1",
+      "successful_output_tokens_per_second": 26.666666666666664,
+      "latency_ms_p95": 0.3186099886079319,
+      "peak_memory_mb": 723.02,
+      "supporting_run_ids": [
+        "q4_k_m__batch_small__cache_off__ctx_128__c1__rep0",
+        "q4_k_m__batch_small__cache_off__ctx_128__c1__rep1"
+      ]
+    }
+  ],
+  "recommendation": {
+    "candidate_id": "q4_k_m__batch_default__cache_off__ctx_128__c2",
+    "config_summary": {
+      "quantization": "q4_k_m",
+      "precision_label": "Q4_K_M",
+      "backend_type": "llama-cpp",
+      "batching": "batch_default",
+      "cache": "cache_off",
+      "context": "ctx_128",
+      "concurrency": 2
+    },
+    "successful_output_tokens_per_second": 32.0,
+    "latency_ms_p95": 0.33648750104475766,
+    "peak_memory_mb": 723.02,
+    "supporting_run_ids": [
+      "q4_k_m__batch_default__cache_off__ctx_128__c2__rep0",
+      "q4_k_m__batch_default__cache_off__ctx_128__c2__rep1"
+    ],
+    "rationale": "Best observed successful-output-tokens/sec (32.000) among candidates that satisfied every configured constraint, within this tested search space only -- never claimed optimal beyond it."
+  },
+  "no_feasible_explanation": null,
+  "search_scope_caveat": "Results are scoped to this hardware, this model family, and the tested search space only. A candidate recommended here is the best observed among the configurations actually measured -- never claimed optimal over the full configuration space, which was not exhaustively searched."
+}

@@ -1207,3 +1207,84 @@ src/inference_optimizer/diagnostics`: no issues found.
 - No evaluation-harness/dashboard wiring of the diagnostic report yet
   (e.g. surfacing it in the Day 7 report pipeline) — scoped to a later day
   per the 28-day plan.
+
+## Day 14 — automated inference configuration optimizer
+
+**Built:** `src/inference_optimizer/optimizer/` package
+(`{models,config,compatibility,search_space,objective,runner,analysis,
+engine,persistence,dry_run,__init__}.py`), the `optimize` CLI command
+(with `--dry-run`), `configs/optimizer_search.yaml`, `docs/optimizer.md`,
+`reports/week2/report.md`, two new test files (`tests/unit/
+test_optimizer_{compatibility,search_space,objective,analysis}.py` — 21
+tests total, `tests/integration/test_optimizer_engine.py` — 3 tests), and
+this update plus matching updates to CLAUDE.md/ARCHITECTURE.md.
+
+**Design decisions:**
+- Search space: four independent choice dimensions (quantization/backend,
+  batching, llama.cpp cache, workload context length) crossed with a list
+  of concurrency levels. `search_space.py` builds the cartesian product,
+  rejects structurally incompatible combinations (e.g. `llama_cpp_batching`
+  paired with `backend_type=vllm`) before counting candidates, and raises
+  `ConfigurationError` — never silently truncates — if the surviving count
+  exceeds `max_combinations`.
+- Measurement: candidates are grouped by `(quantization, batching, cache)`
+  — the three dimensions that need a backend restart — so each distinct
+  backend configuration starts exactly once and is reused across every
+  `(context, concurrency)` candidate sharing it. Each candidate runs
+  `config.repeats` independent Day 10 closed-loop measurements against the
+  real Day 4 API (ASGI in-process), each wrapped in a fresh Day 8
+  `BackgroundProfiler`.
+- Primary objective: "successful output tokens/sec" is *derived*, not
+  estimated — each successful `RequestOutcome` already carries
+  `output_tokens_per_second = token_count / (latency_ms/1000)` (see
+  `loadtest/request.py`), so `token_count` is recovered exactly, summed
+  over the steady phase, and divided by `steady_seconds`.
+- Constraints (`max_p95_latency_ms`/`max_peak_process_rss_mb`/
+  `max_peak_gpu_memory_mb`/`max_failure_rate`) are evaluated per-candidate
+  against the repeat-aggregated metrics; a candidate with zero satisfied
+  constraints never ranks, and `evaluate_constraints` never treats
+  utilization alone as a violation signal — only the configured limits.
+- Ranking sorts feasible (constraint-satisfying) candidates by the
+  objective; the Pareto frontier is computed over *every* completed
+  candidate (feasible or not), so it shows real tradeoffs in the tested
+  space; the recommendation always states "best observed ... within this
+  tested search space only", never "optimal" in any absolute sense, per
+  the Day 14 brief's explicit rule. When nothing is feasible, every
+  violated constraint and its margin is named per candidate — never left
+  blank.
+- Dry-run mode builds the full grid (including rejections and the
+  `max_combinations` check) and prints an estimated measured-time workload
+  (`repeats * (warmup+steady+cooldown)` per candidate) without starting any
+  backend.
+
+**Real run against this machine (measured, this session):**
+`python -m inference_optimizer optimize` against
+`configs/optimizer_search.yaml` (2 quantization x 2 batching x 1 cache x 1
+context x 2 concurrency = 8 candidates, 4 backend starts, `repeats=2`): all
+8 candidates completed, all 8 satisfied the configured constraints, and the
+optimizer recommended `q4_k_m__batch_default__cache_off__ctx_128__c2` at
+32.0 successful output tokens/sec — the highest of the 8 measured. Pareto
+frontier: 3 of the 8 candidates. Full report: `reports/optimizer/
+optimizer_report.json`; narrative + the measured comparison table across
+Days 8-14: `docs/optimizer.md` and `reports/week2/report.md`.
+
+**Test results (measured, this session):** 24 new optimizer tests (21
+unit — compatibility/search-space/objective/ranking-Pareto-recommendation
+— + 3 integration against a fake backend, mirroring
+`test_quantization_runner.py`'s convention) all passed. Full suite: 273
+passed, same 3 pre-existing unrelated `test_hardware_detector.py` failures
+as every prior day (this machine has a real GPU; those tests assume none),
+1 skipped. `ruff check src tests`: all checks passed. `mypy src`: no
+issues found.
+
+**Unresolved / deferred:**
+- `latency_ms`/`ttft_ms` under the optimizer's closed-loop measurement
+  inherit the same Day 11 `StreamingResponse` header-withholding
+  measurement gap as every prior day's load-testing/batching/
+  context-length numbers — not a new bug, not fixed here.
+- The optimizer's search space does not currently vary vLLM's own knobs in
+  a way that can complete on this machine (vLLM stays hardware-gated); a
+  Linux+CUDA host would let `quantization_choices`/`batching_choices`
+  exercise the `vllm` branches for real.
+- No dashboard/CI wiring of the optimizer report yet — scoped to a later
+  day per the 28-day plan.

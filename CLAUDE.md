@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 13)
+## Current architecture (Day 14)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -173,3 +173,28 @@ the Day 10/11 concurrency sweeps), no VRAM/GPU-compute pressure detected
 network/client overhead always inconclusive by design -- this project's
 load tests run over an in-process ASGI transport with no real network hop
 to measure. See docs/diagnostics.md.
+Day 14 adds a rule-based inference configuration optimizer
+(`optimizer/`, `python -m inference_optimizer optimize [--dry-run]`) that
+grid-searches a configurable space of quantization/batching/cache/
+context/concurrency choices, rejects structurally incompatible
+combinations before counting against a `max_combinations` cap, and
+measures every surviving candidate with real Day 10 closed-loop runs
+(`config.repeats` independent repetitions each) against the real Day 4
+API -- never Day 13's past evidence, which this module deliberately keeps
+separate (diagnosis vs. configuration selection). The primary objective,
+"successful output tokens/sec", is derived exactly from each successful
+request's already-measured `output_tokens_per_second * latency_ms/1000`
+(recovering its real token count), never estimated. Candidates are
+ranked by that objective only among those satisfying the configured
+p95-latency/peak-memory/failure-rate constraints; a Pareto frontier is
+computed over every completed candidate regardless of feasibility; the
+recommendation always states "best observed ... within this tested
+search space", never "optimal" beyond it, and when nothing is feasible
+the report names every violated constraint and its margin per candidate
+instead of staying silent. **A real run against this machine** (2
+quantization x 2 batching x 1 cache x 1 context x 2 concurrency = 8
+candidates, 4 backend starts, `configs/optimizer_search.yaml`) completed
+all 8 candidates, found all 8 feasible, and recommended
+`q4_k_m__batch_default__cache_off__ctx_128__c2` at 32.0 successful output
+tokens/sec -- the highest of the 8 measured, with a 3-candidate Pareto
+frontier. See docs/optimizer.md and reports/week2/report.md.

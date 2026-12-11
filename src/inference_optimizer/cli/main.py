@@ -15,6 +15,7 @@ from inference_optimizer.config import get_settings
 from inference_optimizer.exceptions import InferenceOptimizerError
 from inference_optimizer.hardware import detect_hardware
 from inference_optimizer.logging import configure_logging, get_logger
+from inference_optimizer.optimizer import OptimizerSearchConfig
 
 _DEFAULT_MODEL_CONFIG = Path("configs/models/qwen2.5-0.5b-instruct.yaml")
 _DEFAULT_WORKLOAD_PATH = Path("data/workloads/prompts_v1.jsonl")
@@ -764,6 +765,107 @@ def diagnose(
             for experiment in d.recommended_experiments:
                 typer.echo(f"    next: {experiment}")
 
+    typer.echo(f"Full report JSON: {report_path}")
+
+
+@app.command("optimize")
+def optimize(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/optimizer_search.yaml"), help="Optimizer search space config YAML."
+    ),
+    output: Path = typer.Option(  # noqa: B008
+        Path("reports/optimizer/optimizer_report.json"),
+        help="Where to write the structured JSON optimizer report.",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help=(
+            "Show the experiment matrix and estimated measured-time workload "
+            "without starting any backend or running any benchmark."
+        ),
+    ),
+) -> None:
+    """Run Day 14's rule-based inference configuration optimizer: grid-search
+    a configurable space of quantization/batching/cache/context/concurrency
+    choices, measure each candidate with real Day 10 closed-loop runs
+    (repeated independently per candidate), rank candidates that satisfy the
+    configured p95-latency/peak-memory/failure-rate constraints by successful
+    output tokens/sec, compute a Pareto frontier over latency/throughput/
+    memory, and recommend the best observed configuration -- or explain why
+    none qualified. See docs/optimizer.md."""
+    from inference_optimizer.optimizer import load_optimizer_config
+
+    try:
+        search_config = load_optimizer_config(config)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load optimizer search config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if dry_run:
+        from inference_optimizer.optimizer.dry_run import build_dry_run_plan
+        from inference_optimizer.optimizer.search_space import build_candidates
+
+        try:
+            candidates, rejections = build_candidates(search_config)
+        except InferenceOptimizerError as exc:
+            typer.echo(f"Search space error: {exc}", err=True)
+            raise typer.Exit(code=1) from exc
+
+        plan = build_dry_run_plan(search_config, candidates, rejections)
+        typer.echo("DRY RUN: no backend started, no benchmark executed.")
+        typer.echo(
+            f"{plan.candidate_count} candidate(s), {plan.rejected_count} rejected, "
+            f"{plan.repeats} repeat(s) each."
+        )
+        for candidate in plan.candidates:
+            typer.echo(
+                f"  {candidate.candidate_id}: {candidate.description} "
+                f"(~{candidate.estimated_measured_seconds:.1f}s measured, excludes "
+                "backend startup time)"
+            )
+        for rejection in plan.rejections:
+            typer.echo(f"  rejected {rejection.candidate_id}: {rejection.reason}")
+        typer.echo(
+            f"Estimated total measured time: "
+            f"{plan.estimated_total_measured_seconds:.1f}s (excludes backend startup)."
+        )
+        return
+
+    asyncio.run(_run_optimize_command(search_config, output))
+
+
+async def _run_optimize_command(search_config: OptimizerSearchConfig, output: Path) -> None:
+    from inference_optimizer.optimizer import run_optimizer, write_report_json
+
+    report = await run_optimizer(search_config)
+    report_path = write_report_json(report, output)
+
+    for rejection in report.rejections:
+        typer.echo(f"rejected {rejection.candidate_id}: {rejection.reason}")
+
+    for result in report.results:
+        status_detail = (
+            "completed"
+            if result.status == "completed"
+            else f"unavailable: {result.unavailable_reason}"
+        )
+        typer.echo(f"{result.spec.id}: {status_detail}")
+
+    typer.echo(f"Feasible candidates (satisfy constraints): {len(report.ranked_feasible)}")
+    if report.recommendation is not None:
+        rec = report.recommendation
+        typer.echo(
+            f"Recommended: {rec.candidate_id} "
+            f"({rec.successful_output_tokens_per_second:.3f} successful tokens/s, "
+            f"p95={rec.latency_ms_p95}, peak_memory_mb={rec.peak_memory_mb})"
+        )
+        typer.echo(f"  {rec.rationale}")
+    else:
+        typer.echo(f"No recommendation: {report.no_feasible_explanation}")
+
+    typer.echo(f"Pareto frontier size: {len(report.pareto_frontier)}")
+    typer.echo(report.search_scope_caveat)
     typer.echo(f"Full report JSON: {report_path}")
 
 

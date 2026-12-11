@@ -765,6 +765,50 @@ that in-process signal, so the rule reports inconclusive rather than
 inventing a network/server split. See docs/diagnostics.md for the full
 table and rationale.
 
+## Day 14: automated inference configuration optimizer
+
+`src/inference_optimizer/optimizer/{models,config,compatibility,
+search_space,objective,runner,analysis,engine,persistence,dry_run}.py`,
+exposed via `python -m inference_optimizer optimize [--dry-run]`.
+Separate module from `diagnostics/` — Day 13 explains *why* something is
+slow from past artifacts; this module only selects a configuration from
+its own freshly-measured candidates, never from diagnostics' evidence.
+
+- `search_space.py` crosses four choice dimensions (quantization/backend,
+  batching, llama.cpp cache, workload context length) with a list of
+  concurrency levels, rejects structurally incompatible combinations via
+  `compatibility.py`, and raises `ConfigurationError` if the surviving
+  candidate count exceeds `max_combinations` rather than truncating.
+- `runner.py` groups candidates by `(quantization, batching, cache)` so
+  each distinct backend configuration starts once and is reused across
+  every `(context, concurrency)` candidate sharing it; each candidate runs
+  `config.repeats` independent Day 10 closed-loop measurements (ASGI
+  in-process against the real Day 4 API), each profiled by a fresh Day 8
+  `BackgroundProfiler`.
+- `objective.py` derives "successful output tokens/sec" exactly from each
+  successful `RequestOutcome.output_tokens_per_second * latency_ms/1000`
+  (recovering the real token count that already produced that rate, see
+  `loadtest/request.py`), never an estimate, and evaluates
+  `OptimizerConstraints` (p95 latency / peak process RSS / peak GPU memory
+  / failure rate) against the repeat-aggregated metrics.
+- `analysis.py` ranks constraint-satisfying candidates by the objective,
+  computes a Pareto frontier (maximize throughput, minimize p95 latency,
+  minimize peak memory) over every completed candidate regardless of
+  feasibility, and builds a recommendation naming the exact config + its
+  repeats' run IDs — or, when nothing is feasible, an explanation naming
+  every violated constraint and its margin per candidate.
+- `engine.py` composes the above into one `OptimizerReport`, carrying an
+  explicit `search_scope_caveat`: any recommendation is "best observed
+  within this tested search space", never claimed optimal beyond it.
+
+**A real run against this machine's own `configs/optimizer_search.yaml`**
+(2 quantization x 2 batching x 1 cache x 1 context x 2 concurrency = 8
+candidates, 4 backend starts, `repeats=2`) completed all 8 candidates; all
+8 satisfied the configured constraints; the optimizer recommended
+`q4_k_m__batch_default__cache_off__ctx_128__c2` at 32.0 successful output
+tokens/sec, the highest of the 8 measured, with a 3-candidate Pareto
+frontier. See docs/optimizer.md and reports/week2/report.md.
+
 ## Not yet built
 
 A real run confirming the
@@ -780,7 +824,9 @@ also still underestimates this day's throughput-phase TTFT/latency); a
 real OOM/unsupported-after-startup case to exercise
 `batching/runner.py`'s `saturation_unavailable_reason` path for real;
 a real out-of-process network-hop measurement to move Day 13's
-`network_client_overhead` rule past `inconclusive`; evaluation harness,
+`network_client_overhead` rule past `inconclusive`; a Linux+CUDA host to
+let Day 14's optimizer search space exercise its `vllm` branches for
+real; evaluation harness,
 dashboard, Docker/CI, config recommendation,
 process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
