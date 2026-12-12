@@ -1,0 +1,44 @@
+# Day 15 workload-simulator config. Fields match SimulatorConfig
+# (src/inference_optimizer/simulator/config.py); see docs/simulator.md.
+#
+# Compares the "baseline" config (plain Q4_K_M, llama.cpp defaults) against
+# "optimized" (same Q4_K_M, the batching config Day 14's real optimizer run
+# recommended) under one identical open-loop traffic trace: a mixed-category
+# workload at a modest arrival rate with a periodic traffic burst.
+
+mode: open_loop
+duration_mode: short
+arrival_rate_per_second: 2.0
+concurrency: 4
+max_inflight: 16
+
+seed: 0
+category_mixture:
+  short_qa: 0.4
+  summarization: 0.2
+  code_generation: 0.2
+  long_context_qa: 0.2
+
+burst:
+  enabled: true
+  interval_seconds: 8.0
+  duration_seconds: 2.0
+  rate_multiplier: 4.0
+
+workload_path: data/workloads/prompts_v1.jsonl
+request_timeout_seconds: 30.0
+tokenizer_repo: null
+profiling_interval_seconds: 0.5
+output_dir: results/simulator
+
+configs_to_compare:
+  - label: baseline
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+
+  - label: optimized
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    llama_cpp_batching:
+      n_batch: 512
+      n_ubatch: 512

@@ -1288,3 +1288,118 @@ issues found.
   exercise the `vllm` branches for real.
 - No dashboard/CI wiring of the optimizer report yet — scoped to a later
   day per the 28-day plan.
+
+## Day 15 — realistic LLM serving workload simulator
+
+**Task (verbatim):** "Create a realistic LLM serving workload simulator.
+Implement: different request categories (short chat, summarization,
+coding, long-context analysis); configurable mixtures of request
+categories; Poisson-distributed request arrivals for open-loop testing;
+bursty traffic patterns; short-duration and long-duration workload modes;
+reproducible random seeds; configurable concurrency and arrival rates;
+request IDs and complete per-request metric recording; a load-generation
+summary showing offered RPS versus successful RPS; workload validation
+and tests. Compare selected baseline and optimized inference
+configurations under identical traffic traces. Measure TTFT, p95 and p99
+latency, throughput, errors, and memory consumption. Explain where
+synthetic workloads differ from real production traffic. Do not label the
+workload as real user traffic unless it comes from an actual authorized
+production trace."
+
+**Built:**
+- `src/inference_optimizer/simulator/` — `models.py` (`BurstConfig`,
+  `ScheduledRequest`, `TrafficTrace`, `SimulatorRequestOutcome`,
+  `ComparisonConfigSpec`, `SimulatorRunResult`, `ComparisonRow`,
+  `SimulatorComparisonReport`), `config.py` (`SimulatorConfig` + duration
+  presets + YAML loader), `validation.py`, `trace_builder.py`
+  (`build_trace`), `runner.py` (`replay_open_loop`/`replay_closed_loop`/
+  `summarize_steady`), `engine.py` (`run_simulator`), `persistence.py`,
+  `__init__.py`.
+- `cli/main.py` gained a `simulate` command
+  (`--config`/`--output`, no `--dry-run` — every requirement here needs
+  real measurement, unlike Day 14's grid search which has a genuinely
+  cheap dry-run path).
+- `configs/simulator.yaml` — real small comparison: `baseline` (plain
+  Q4_K_M) vs. `optimized` (Q4_K_M + Day 14's recommended
+  `n_batch=512,n_ubatch=512`), open-loop, short duration mode, 2.0 req/s
+  base rate with a 4x burst every 8s for 2s, mixed category workload.
+- `docs/simulator.md` — full writeup including the real run's root-cause
+  investigation (see below).
+
+**Design decisions:**
+- Reused Day 5's existing `workload.Category` literal rather than
+  inventing a parallel category enum (`short_qa`/`summarization`/
+  `code_generation`/`long_context_qa` map 1:1 onto the brief's four named
+  categories).
+- Reused Day 10's exponential-inter-arrival technique
+  (`rng.expovariate(rate)`) for Poisson arrivals, but built a new
+  lower-level trace-then-replay design (`TrafficTrace` of precomputed
+  `ScheduledRequest`s, replayed via `loadtest.request.issue_request`
+  directly) instead of calling Day 10's `run_open_loop`/`run_closed_loop`
+  wrappers, because those only support one fixed repeated prompt — this
+  project needs per-request category/prompt variation and, critically,
+  the *same* trace replayed byte-for-byte against every compared config,
+  which only a precomputed, backend-independent trace object makes
+  possible.
+- `offered_requests_per_second` (steady-phase requests actually measured
+  / steady_seconds) is computed separately from `RunSummary`'s existing
+  `achieved_throughput_requests_per_second` (successful-only), since
+  `RunSummary` itself doesn't distinguish offered from successful.
+- `max_inflight` (client-side semaphore) carried over from Day 10's
+  open-loop engine as an optional safety valve, and actually wired into
+  `replay_open_loop` (not left as an inert config field).
+
+**Real run against this machine (measured, this session):**
+`python -m inference_optimizer simulate` against `configs/simulator.yaml`
+— both `baseline` and `optimized` completed against the real
+`llama_cpp.server` backend, replaying one identical 40-request trace
+(seed 0) against each:
+
+| Config | Offered req/s | Successful req/s | TTFT p50 (ms) | Latency p95 (ms) | Latency p99 (ms) | Failure rate | Peak RSS (MB) | Peak GPU (MB) |
+|---|---|---|---|---|---|---|---|---|
+| baseline | 2.200 | 1.000 | 0.139 | 1.067 | 1.354 | 0.545 | 133.17 | 628.35 |
+| optimized | 2.200 | 0.800 | 0.162 | 0.914 | 1.065 | 0.636 | 104.71 | 643.15 |
+
+Both configs showed a high measured failure rate (55-64%) under the
+burst. Investigated rather than just reported: `queue_wait_ms` on the
+failed requests ranged up to ~150 seconds — the client-side
+`max_inflight` semaphore backs up waiting behind this machine's single,
+Day-10-lock-serialized backend, so late-issued requests then fail almost
+instantly with a bare, message-less `asyncio.wait_for TimeoutError` while
+still queued on the backend's own generation lock inside
+`api/app.py`'s `/generate/stream` handler. Each such failure's recorded
+`latency_ms` looks near-zero only because of the already-documented
+(Day 11) `StreamingResponse` header-withholding gap. Confirmed: this is a
+genuine measured capacity/queueing finding consistent with Day 10's
+original concurrency-safety findings, not a new bug this day's code
+introduced — the inherited empty-error-message formatting gap and this
+demo trace's aggressive burst multiplier are both left unfixed,
+explicitly out of this day's scope. Full per-request detail:
+`reports/simulator/simulator_report.json`; full chain of reasoning:
+`docs/simulator.md`.
+
+**Test results (measured, this session):** 20 new simulator tests (9 unit
+validation + 8 unit trace-builder + 3 integration against a fake backend,
+same `FakeBackend`/`backend_factory`-injection convention as
+`test_optimizer_engine.py`) all passed. Full suite: 293 passed, same 3
+pre-existing unrelated `test_hardware_detector.py` failures as every
+prior day, 1 skipped. `ruff check src tests`: all checks passed. `mypy
+src`: no issues found.
+
+**Unresolved / deferred:**
+- The empty-error-message gap in `api/app.py`'s `/generate/stream`
+  `TimeoutError` handling (inherited from Day 4, not introduced this
+  day) — fixing it is a cross-cutting change outside Day 15's scope.
+- This demo run's burst multiplier (4x) is aggressive enough to produce a
+  55-64% failure rate on this single-backend machine; a gentler demo
+  config would show a cleaner comparison, but the current result is
+  itself a valid, fully-explained measured finding and was kept rather
+  than re-tuned to look nicer.
+- `closed_loop` mode's trace-sizing heuristic (`max(int(total_seconds *
+  concurrency * 10), concurrency)`) is a documented arbitrary safety
+  factor, not derived from any real measurement — fine for this day's
+  scope since `runner.py`'s worker pool just stops pulling once
+  wall-clock duration elapses regardless of how many scheduled requests
+  remain unused.
+- No dashboard/CI wiring of the simulator report yet — scoped to a later
+  day per the 28-day plan.

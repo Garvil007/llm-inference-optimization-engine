@@ -30,9 +30,9 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 14)
+## Current architecture (Day 15)
 
-`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,cli}`
+`src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
 Qwen2.5-0.5B-Instruct GGUF (Q4_K_M), config at
 `configs/models/qwen2.5-0.5b-instruct.yaml`. llama.cpp backend works here;
@@ -198,3 +198,28 @@ all 8 candidates, found all 8 feasible, and recommended
 `q4_k_m__batch_default__cache_off__ctx_128__c2` at 32.0 successful output
 tokens/sec -- the highest of the 8 measured, with a 3-candidate Pareto
 frontier. See docs/optimizer.md and reports/week2/report.md.
+Day 15 adds a realistic LLM serving workload simulator (`simulator/`,
+`python -m inference_optimizer simulate --config configs/simulator.yaml`)
+that builds one reproducible traffic trace (`trace_builder.py`: category
+mixture over Day 5's existing `Category` literal, Poisson/exponential
+open-loop arrivals or closed-loop concurrency, optional periodic bursts,
+duration-mode presets, single seeded `random.Random`) and replays it,
+byte-for-byte identical, against every config in `configs_to_compare` via
+`loadtest.request.issue_request` directly (not Day 10's single-prompt
+wrappers), recording full per-request outcomes (TTFT/p95/p99
+latency/throughput/queue-wait/category/burst-flag) and both offered and
+successful RPS per config. **A real run** (`configs/simulator.yaml`:
+open-loop, short duration mode, 2.0 req/s with a 4x burst every 8s,
+comparing plain Q4_K_M "baseline" against Q4_K_M + Day 14's recommended
+batching "optimized") surfaced a genuine capacity/queueing failure mode
+under the burst: both configs saw a 55-64% measured failure rate, traced
+to the client-side `max_inflight` semaphore backing up for up to ~150s
+behind this machine's single lock-serialized backend, each eventual
+failure then showing a near-zero recorded latency because of the
+already-documented (Day 11) `StreamingResponse` header-withholding gap --
+not a new bug, see docs/simulator.md's full root-cause trace. The
+synthetic trace is explicitly never labeled as real user/production
+traffic (`SimulatorComparisonReport.synthetic_data_caveat`/
+`real_vs_synthetic_caveat`), and the report states exactly where it
+differs from real production traffic (hand-tuned distribution, small
+fixed prompt pool, no real-user behavior, single-process scaling).

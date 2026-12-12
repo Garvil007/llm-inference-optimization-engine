@@ -16,6 +16,7 @@ from inference_optimizer.exceptions import InferenceOptimizerError
 from inference_optimizer.hardware import detect_hardware
 from inference_optimizer.logging import configure_logging, get_logger
 from inference_optimizer.optimizer import OptimizerSearchConfig
+from inference_optimizer.simulator import SimulatorConfig
 
 _DEFAULT_MODEL_CONFIG = Path("configs/models/qwen2.5-0.5b-instruct.yaml")
 _DEFAULT_WORKLOAD_PATH = Path("data/workloads/prompts_v1.jsonl")
@@ -866,6 +867,63 @@ async def _run_optimize_command(search_config: OptimizerSearchConfig, output: Pa
 
     typer.echo(f"Pareto frontier size: {len(report.pareto_frontier)}")
     typer.echo(report.search_scope_caveat)
+    typer.echo(f"Full report JSON: {report_path}")
+
+
+@app.command("simulate")
+def simulate(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/simulator.yaml"), help="Workload simulator config YAML."
+    ),
+    output: Path = typer.Option(  # noqa: B008
+        Path("reports/simulator/simulator_report.json"),
+        help="Where to write the structured JSON comparison report.",
+    ),
+) -> None:
+    """Run Day 15's realistic LLM serving workload simulator: build one
+    reproducible traffic trace (category mixture, Poisson arrivals or
+    closed-loop concurrency, optional bursts) and replay it verbatim against
+    every configuration in configs_to_compare, measuring TTFT, p95/p99
+    latency, throughput, errors, and peak memory under identical traffic.
+    This is a synthetic trace, never real user/production traffic. See
+    docs/simulator.md."""
+    from inference_optimizer.simulator import load_simulator_config, validate_simulator_config
+
+    try:
+        sim_config = load_simulator_config(config)
+        validate_simulator_config(sim_config)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load/validate simulator config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    asyncio.run(_run_simulate_command(sim_config, output))
+
+
+async def _run_simulate_command(sim_config: SimulatorConfig, output: Path) -> None:
+    from inference_optimizer.simulator import run_simulator, write_report_json
+
+    report = await run_simulator(sim_config)
+    report_path = write_report_json(report, output)
+
+    typer.echo(
+        f"Trace: seed={report.trace_seed} mode={report.trace_mode} "
+        f"duration_mode={report.duration_mode} requests={report.trace_request_count}"
+    )
+    for row in report.comparison_rows:
+        if row.status != "completed":
+            typer.echo(f"{row.label}: unavailable")
+            continue
+        typer.echo(
+            f"{row.label}: offered={row.offered_requests_per_second:.3f} req/s "
+            f"successful={row.successful_requests_per_second:.3f} req/s "
+            f"ttft_p50={row.ttft_ms_p50} latency_p95={row.latency_ms_p95} "
+            f"latency_p99={row.latency_ms_p99} failure_rate={row.failure_rate} "
+            f"peak_process_rss_mb={row.peak_process_rss_mb} "
+            f"peak_gpu_memory_used_mb={row.peak_gpu_memory_used_mb}"
+        )
+
+    typer.echo(report.synthetic_data_caveat)
+    typer.echo(report.real_vs_synthetic_caveat)
     typer.echo(f"Full report JSON: {report_path}")
 
 

@@ -809,6 +809,62 @@ candidates, 4 backend starts, `repeats=2`) completed all 8 candidates; all
 tokens/sec, the highest of the 8 measured, with a 3-candidate Pareto
 frontier. See docs/optimizer.md and reports/week2/report.md.
 
+## Day 15: realistic LLM serving workload simulator
+
+`src/inference_optimizer/simulator/{models,config,validation,trace_builder,
+runner,engine,persistence}.py`, exposed via `python -m inference_optimizer
+simulate [--config PATH] [--output PATH]`.
+
+- `trace_builder.py::build_trace` draws one reproducible `TrafficTrace`
+  from a single seeded `random.Random`: category mixture over Day 5's
+  existing `Category` literal, Poisson/exponential open-loop arrivals
+  (same technique as Day 10's `loadtest/open_loop.py`, generalized to a
+  precomputed/replayable sequence) or a closed-loop worker-sized sequence,
+  periodic burst windows (rate multiplier over an interval/duration),
+  duration-mode presets (`short`/`long`).
+- `runner.py` replays a `TrafficTrace` against one already-started backend
+  via `loadtest.request.issue_request` directly (not Day 10's single-prompt
+  `run_open_loop`/`run_closed_loop` wrappers), producing
+  `SimulatorRequestOutcome`s that carry `request_id`/`category`/
+  `in_burst`/`queue_wait_ms` alongside the usual TTFT/latency/TPOT/
+  throughput fields; `max_inflight` is an optional client-side semaphore,
+  same safety-valve role as Day 10's open-loop engine.
+- `engine.py::run_simulator` builds the trace once, then replays that exact
+  same trace object against every `ComparisonConfigSpec` in
+  `configs_to_compare` — a fresh backend start per config — so a
+  baseline-vs-optimized comparison is genuinely apples-to-apples. It
+  computes both `offered_requests_per_second` (steady-phase requests
+  actually measured / steady_seconds) and the existing `achieved_
+  throughput_requests_per_second` (successful-only) per config, plus Day
+  8's peak process RSS / GPU memory via a fresh `BackgroundProfiler`.
+  Backend-start failure marks that one config `unavailable` with the real
+  exception text; it never fabricates numbers for a config that didn't run.
+- Every `SimulatorComparisonReport` carries a fixed `synthetic_data_caveat`
+  and `real_vs_synthetic_caveat` string — this trace is never presented as
+  real user/production traffic.
+
+**A real run** (`configs/simulator.yaml`: open-loop, short duration mode,
+2.0 req/s base rate with a 4x burst every 8s for 2s, comparing plain
+Q4_K_M "baseline" against Q4_K_M + Day 14's recommended batching
+"optimized") completed both configs against the real `llama_cpp.server`
+backend, replaying one identical 40-request trace (seed 0) against each.
+Both configs showed a high measured failure rate (baseline 54.5%,
+optimized 63.6%) under the burst. Traced, not left unexplained: demand
+during the burst exceeds what this machine's single, Day-10-lock-
+serialized backend can drain in real time, so the client-side
+`max_inflight` semaphore backs up for up to ~150 seconds (`queue_wait_ms`
+on the failed requests) before issuing late requests, which then fail
+almost instantly with a bare (message-less) `asyncio.wait_for` `TimeoutError`
+raised inside `api/app.py`'s `/generate/stream` handler while still queued
+on the backend's generation lock — and the already-documented (Day 11)
+`StreamingResponse` header-withholding gap makes that failure's recorded
+`latency_ms` look near-zero even though the real wait was long. This is a
+genuine measured capacity/queueing finding (consistent with Day 10's
+original concurrency-safety findings), not a bug this day's new code
+introduced; the inherited empty-error-message formatting gap in Day 4's
+handler is left unfixed, out of this day's scope. See docs/simulator.md
+for the full trace and root-cause chain.
+
 ## Not yet built
 
 A real run confirming the
@@ -826,7 +882,10 @@ real OOM/unsupported-after-startup case to exercise
 a real out-of-process network-hop measurement to move Day 13's
 `network_client_overhead` rule past `inconclusive`; a Linux+CUDA host to
 let Day 14's optimizer search space exercise its `vllm` branches for
-real; evaluation harness,
+real; fixing the empty-error-message gap in `api/app.py`'s
+`/generate/stream` `TimeoutError` handling and re-tuning Day 15's demo
+burst multiplier for a lower-failure-rate example run (both deliberately
+left for a later day); evaluation harness,
 dashboard, Docker/CI, config recommendation,
 process-level profiling of the llama.cpp subprocess itself (vs. the
 orchestrator), wiring the workload dataset into the Day 4 benchmark CLI
