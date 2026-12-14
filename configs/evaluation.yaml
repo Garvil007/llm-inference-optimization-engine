@@ -1,0 +1,22 @@
+# Day 16 evaluation config. Compares the Q8_0 GGUF ("reference", higher precision)
+# against the Q4_K_M GGUF ("candidate", this project's actually-deployed quantized
+# model) on the same dataset/backend/tokenizer -- same comparability reasoning as
+# Day 9's quantization matrix (same model, tokenizer, revision; only the GGUF
+# quantization differs), so this is not confounded by backend/model family.
+dataset_path: data/eval/eval_v1.jsonl
+output_dir: results/eval
+models:
+  - label: q8_0
+    model_config_path: configs/models/qwen2.5-0.5b-instruct-q8_0.yaml
+    backend_type: llama-cpp
+  - label: q4_k_m
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+temperature: 0.0
+top_p: 1.0
+seed: 42
+max_tokens: 64
+coding_timeout_seconds: 5.0
+regression_threshold: 0.10
+reference_label: q8_0
+candidate_label: q4_k_m

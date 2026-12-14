@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "created_at": "2026-12-13",
+  "example_count": 20,
+  "task_type_counts": {
+    "qa": 4,
+    "structured_extraction": 4,
+    "math_reasoning": 4,
+    "coding": 4,
+    "summarization": 4
+  },
+  "description": "Day 16 curated evaluation set: 4 examples each of factual QA (exact match), structured extraction (JSON validity + exact field match), deterministic math reasoning (exact numeric match), coding (executable assert tests against a `solution` function), and short summarization (ROUGE-L F1 against a reference summary). Hand-written for this project, not a published benchmark; verified answers, not model-generated."
+}

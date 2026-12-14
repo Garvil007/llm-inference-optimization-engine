@@ -1403,3 +1403,50 @@ src`: no issues found.
   remain unused.
 - No dashboard/CI wiring of the simulator report yet — scoped to a later
   day per the 28-day plan.
+
+## Day 16 — output-quality evaluation
+
+**Built:** `src/inference_optimizer/evaluation/` (`models.py`, `dataset.py`,
+`metrics.py`, `confidence.py`, `config.py`, `runner.py`, `comparison.py`),
+`data/eval/eval_v1.jsonl` + `.manifest.json` (20 hand-written, verified
+examples: 4 each of qa/structured_extraction/math_reasoning/coding/
+summarization), `configs/evaluation.yaml`, CLI `evaluate` command,
+`docs/evaluation.md`, `tests/unit/test_evaluation_{metrics,confidence,
+dataset,runner,comparison}.py` (45 new tests). Added optional `evaluation`
+extra (`rouge-score`) to `pyproject.toml`, also duplicated into `dev` so the
+summarization metric test doesn't need a separate install.
+
+**Test/lint results (measured, this session):** `pytest -q`: 338 passed, 1
+skipped, 3 failed (all in `test_hardware_detector.py::TestDetectGPU` —
+confirmed pre-existing via `git stash`, caused by `pynvml` now actually
+detecting this machine's real GPU where the mocked test expected
+unavailable; unrelated to this day's work, not touched). `ruff check src
+tests`: all checks passed. `mypy src`: no issues found (131 source files).
+
+**Real evaluation run (measured, this session):** `python -m
+inference_optimizer evaluate --config configs/evaluation.yaml` completed
+both configured models (`q8_0` reference, `q4_k_m` candidate — the two GGUF
+quantizations already downloaded from Day 2/9) against the real
+`llama_cpp.server` backend, 20 examples each, deterministic
+(`temperature=0, seed=42`). Accuracy was identical on 4/5 tasks (both
+precisions gave the same wrong answer to one `qa` example — a real,
+reproducible model error, not measurement noise); summarization's mean
+ROUGE-L F1 differed (0.406 vs 0.488) with heavily overlapping confidence
+intervals. Regression comparison verdict: `inconclusive` on every task — at
+n=4 examples/task, below the reliability floor, by design never reported as
+"no regression" or "quality preserved". Full numbers and artifacts:
+docs/evaluation.md.
+
+**Unresolved / deferred:**
+- 4 examples/task is a smoke-test sample size, not a statistically powered
+  benchmark — every comparison this day produced is explicitly
+  `inconclusive` rather than a confident pass/fail; a larger dataset is
+  future scope.
+- `coding_score()`'s subprocess sandbox (`python -I`, isolated temp dir,
+  hard timeout) is adequate for this project's own small locally-run model
+  evaluated offline, but is documented as not a security sandbox for
+  untrusted third-party code.
+- vLLM evaluation path is wired (`EvalModelSpec.backend_type`) but untested
+  here, same Windows/no-confirmed-CUDA-host gate as every prior day.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  (see above) are unrelated to this day's scope and were left as found.

@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 15)
+## Current architecture (Day 16)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -223,3 +223,20 @@ traffic (`SimulatorComparisonReport.synthetic_data_caveat`/
 `real_vs_synthetic_caveat`), and the report states exactly where it
 differs from real production traffic (hand-tuned distribution, small
 fixed prompt pool, no real-user behavior, single-process scaling).
+Day 16 adds output-quality evaluation (`evaluation/`, `python -m
+inference_optimizer evaluate --config configs/evaluation.yaml`): a versioned
+20-example dataset (`data/eval/eval_v1.jsonl`, 4 each of qa/
+structured_extraction/math_reasoning/coding/summarization) scored with
+task-appropriate metrics (exact match, JSON validity+match, a sandboxed
+`assert`-test pass rate, optional ROUGE-L), deterministic generation
+(`temperature=0, seed=42`), Wilson/normal-approximation confidence
+intervals, and a reference-vs-candidate regression comparator that only
+ever concludes `regression`/`inconclusive`/`no_regression_detected` from
+explicit threshold/CI rules -- never from outputs merely looking similar.
+**A real run** (`q8_0` reference vs. `q4_k_m` candidate, same
+model/tokenizer/revision as Day 9's quantization matrix) found identical
+accuracy on 4/5 tasks, including both precisions making the same wrong
+answer on one `qa` example, and a differing-but-overlapping summarization
+score; every task's verdict was `inconclusive` (n=4/task is below the
+reliability floor), not a claim of preserved quality. See
+docs/evaluation.md.

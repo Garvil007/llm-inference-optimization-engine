@@ -865,6 +865,57 @@ introduced; the inherited empty-error-message formatting gap in Day 4's
 handler is left unfixed, out of this day's scope. See docs/simulator.md
 for the full trace and root-cause chain.
 
+## Day 16: output-quality evaluation
+
+`src/inference_optimizer/evaluation/{models,dataset,metrics,confidence,
+config,runner,comparison}.py`, exposed via `python -m inference_optimizer
+evaluate [--config PATH]`. Detects accuracy regressions from inference
+optimization (quantization here) by scoring deterministic outputs against a
+versioned hand-written dataset, not by comparing outputs for similarity.
+
+- `data/eval/eval_v1.jsonl` + `eval_v1.manifest.json`: 20 examples, 4 each
+  of qa/structured_extraction/math_reasoning/coding/summarization, with
+  `dataset.py` cross-validating the manifest's declared counts against the
+  file's actual contents (same pattern as Day 5's workload validator).
+- `metrics.py`: `exact_match_score` (normalized string match), `math_score`
+  (last-number extraction + `math.isclose`), `structured_score` (JSON
+  validity, then exact field match), `coding_score` (extracts a fenced code
+  block, runs each `assert` test independently in an isolated `python -I`
+  subprocess with a hard timeout -- partial credit per test, never silently
+  skipped), `summarization_score` (ROUGE-L F1 via the optional `rouge-score`
+  dependency; `metric_available=False` with no score, not an approximation,
+  when it isn't installed).
+- `confidence.py`: Wilson score interval for binary-correctness task
+  accuracy, normal-approximation interval for summarization's continuous
+  mean score -- both stdlib-only, both carry their own `n` so a tight-
+  looking n=4 interval is never read as strong evidence.
+- `runner.py::run_evaluation` reuses Day 6's `collect_run_metadata` for full
+  provenance, generates every example with `temperature=0.0`/`top_p=1.0`/
+  `seed=42` (deterministic wherever the backend supports it), scores each
+  prediction, and writes one `EvalRunReport` JSON per model+backend.
+- `comparison.py::compare_runs` flags a task `regression` only via an
+  explicit rule (point-estimate drop >= `regression_threshold`, or the
+  candidate's CI falling entirely below the reference's); below a 5-example
+  reliability floor it reports `inconclusive`, never `no_regression_detected`
+  from similarity alone, and every `RegressionReport` carries a caveat
+  stating that outputs looking similar is not itself evidence of preserved
+  quality.
+
+**A real run** (`configs/evaluation.yaml`: `q8_0` reference vs. `q4_k_m`
+candidate, same model/tokenizer/revision/backend as Day 9's quantization
+matrix, differing only in GGUF quantization) completed both 20-example runs
+against the real `llama_cpp.server` backend. Measured accuracy was identical
+between the two precisions on 4 of 5 tasks (coding/math_reasoning/qa/
+structured_extraction, including both making the same wrong `qa` answer --
+"6 continents" instead of 7, a real reproducible model error, not noise);
+summarization's mean ROUGE-L F1 differed (0.406 vs 0.488) with heavily
+overlapping confidence intervals. Overall regression verdict:
+`inconclusive` on every task -- n=4 per task is enough to catch a gross
+regression but not to statistically confirm equivalence, and the report
+says so explicitly rather than claiming quality was "preserved". See
+docs/evaluation.md for the full table and root-cause note on the shared
+`qa` miss.
+
 ## Not yet built
 
 A real run confirming the

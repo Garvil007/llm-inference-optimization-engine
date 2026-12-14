@@ -68,6 +68,13 @@ profiling = [
     "pyarrow>=14.0,<19.0",
 ]
 
+# Day 16 summarization metric (ROUGE-L F1). Without it, summarization_score()
+# returns metric_available=False rather than approximating with a cheaper,
+# undocumented substitute.
+evaluation = [
+    "rouge-score>=0.1,<0.2",
+]
+
 dev = [
     "pytest>=8.2,<9.0",
     "pytest-cov>=5.0,<6.0",
@@ -83,6 +90,9 @@ dev = [
     # plot/Parquet tests run without a separate install, same reasoning as fastapi above.
     "plotly>=5.22,<6.0",
     "pyarrow>=14.0,<19.0",
+    # rouge-score duplicated from the `evaluation` extra so the Day 16 summarization
+    # metric test runs without a separate install, same reasoning as fastapi above.
+    "rouge-score>=0.1,<0.2",
 ]
 
 dashboard = [

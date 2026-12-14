@@ -927,6 +927,78 @@ async def _run_simulate_command(sim_config: SimulatorConfig, output: Path) -> No
     typer.echo(f"Full report JSON: {report_path}")
 
 
+@app.command("evaluate")
+def evaluate(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/evaluation.yaml"), help="Evaluation config YAML."
+    ),
+) -> None:
+    """Run Day 16's output-quality evaluation: for every model in the config,
+    generate deterministic predictions over the versioned dataset, score them
+    with task-appropriate metrics (exact match / structured validity / test
+    pass rate / ROUGE-L), and, when reference_label/candidate_label are both
+    set, compare the two runs for accuracy regressions. See docs/evaluation.md.
+    """
+    asyncio.run(_run_evaluate_command(config))
+
+
+async def _run_evaluate_command(config_path: Path) -> None:
+    from inference_optimizer.evaluation import (
+        compare_runs,
+        load_eval_config,
+        load_eval_dataset,
+        run_evaluation,
+    )
+
+    try:
+        eval_config = load_eval_config(config_path)
+        examples, manifest = load_eval_dataset(eval_config.dataset_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load evaluation config/dataset: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    reports = {}
+    for model_spec in eval_config.models:
+        report = await run_evaluation(model_spec, eval_config, examples, manifest)
+        reports[model_spec.label] = report
+        if report.status == "unavailable":
+            typer.echo(f"{model_spec.label}: unavailable ({report.unavailable_reason})", err=True)
+            continue
+        typer.echo(f"{model_spec.label}:")
+        for summary in report.task_summaries:
+            typer.echo(
+                f"  {summary.task_type}: n_scored={summary.n_scored}/{summary.n_examples} "
+                f"accuracy={summary.accuracy} mean_score={summary.mean_score} "
+                f"ci={summary.confidence_interval}"
+            )
+
+    if eval_config.reference_label and eval_config.candidate_label:
+        reference = reports.get(eval_config.reference_label)
+        candidate = reports.get(eval_config.candidate_label)
+        if reference is None or candidate is None:
+            typer.echo(
+                "Skipping regression comparison: reference_label/candidate_label "
+                "not found among configured models.",
+                err=True,
+            )
+        elif reference.status != "completed" or candidate.status != "completed":
+            typer.echo(
+                "Skipping regression comparison: reference or candidate run unavailable.",
+                err=True,
+            )
+        else:
+            regression = compare_runs(reference, candidate, eval_config.regression_threshold)
+            regression_path = (
+                eval_config.output_dir
+                / f"regression_{regression.reference_label}_vs_{regression.candidate_label}.json"
+            )
+            regression_path.write_text(regression.model_dump_json(indent=2))
+            typer.echo(f"Regression verdict: {regression.overall_verdict}")
+            for finding in regression.findings:
+                typer.echo(f"  {finding.task_type}: {finding.verdict} -- {finding.reasoning}")
+            typer.echo(f"Full regression report JSON: {regression_path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),
