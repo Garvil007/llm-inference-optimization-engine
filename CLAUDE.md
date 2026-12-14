@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 16)
+## Current architecture (Day 17)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -240,3 +240,26 @@ answer on one `qa` example, and a differing-but-overlapping summarization
 score; every task's verdict was `inconclusive` (n=4/task is below the
 reliability floor), not a claim of preserved quality. See
 docs/evaluation.md.
+Day 17 extends Day 14's `optimizer/` with an optional output-quality gate
+(`optimizer/quality.py`, `quality:` section in `configs/optimizer_search.
+yaml`) that reuses Day 16's evaluation pipeline unchanged: quality is a
+property of (model config, backend, dataset version, generation settings)
+only, so it is evaluated once per distinct `quantization_choices` entry --
+never once per candidate -- and cached under a sha256 identifier of those
+exact immutable inputs (`quality_cache_key`), never silently reused for a
+different configuration. A quantization choice whose evaluation is
+unavailable, or whose reference has no completed evaluation, is always
+excluded, never defaulted to passing. Per-task-type metrics (exact-match
+accuracy, JSON-match accuracy, coding pass rate, ROUGE-L) are never
+combined into one quality score (heterogeneous scales); quality instead
+gates feasible-candidate membership (merged into the existing performance
+`ConstraintCheck`) and contributes a plain violation-count axis to the
+Pareto frontier, never a fabricated weighted number. **A real run**
+(`configs/optimizer_search.yaml`'s 8-candidate q4_k_m/q8_0 search, quality
+gate against `data/eval/eval_v1.jsonl`, reference `q8_0`) ran the quality
+gate exactly twice, reproduced Day 16's measured scores exactly under
+identical deterministic settings, found both quantization choices'
+quality gates `satisfied=True`, and kept the Day 14 recommendation
+(`q4_k_m__batch_default__cache_off__ctx_128__c2`, 32.0 successful output
+tokens/sec) -- now with quality explicitly checked, not merely unexamined.
+See docs/optimizer.md's Day 17 section.

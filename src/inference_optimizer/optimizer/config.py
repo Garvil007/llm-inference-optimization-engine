@@ -21,6 +21,7 @@ from inference_optimizer.optimizer.models import (
     CacheChoice,
     ContextChoice,
     OptimizerConstraints,
+    QualityGateConfig,
     QuantizationChoice,
 )
 
@@ -55,6 +56,11 @@ class OptimizerSearchConfig(BaseModel):
     concurrency_levels: list[int]
 
     constraints: OptimizerConstraints = OptimizerConstraints()
+
+    quality: QualityGateConfig | None = None
+    """Day 17 optional quality gate. None means quality gating was not
+    configured for this run -- OptimizerReport.quality_gate stays None too,
+    stated explicitly, never implying quality was checked and passed."""
 
 
 def load_optimizer_config(path: Path) -> OptimizerSearchConfig:

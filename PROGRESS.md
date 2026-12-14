@@ -1450,3 +1450,81 @@ docs/evaluation.md.
   here, same Windows/no-confirmed-CUDA-host gate as every prior day.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   (see above) are unrelated to this day's scope and were left as found.
+
+## Day 17 — quality-aware configuration optimizer
+
+**Built:** extended Day 14's `src/inference_optimizer/optimizer/` with an
+optional quality gate reusing Day 16's evaluation pipeline unchanged:
+`QualityGateConfig`/`QualityConstraintCheck`/`QualityEvaluationOutcome`/
+`QualityGateReport` (`models.py`), `quality.py` (`quality_cache_key`,
+`run_quality_gate`, `evaluate_quality_constraints`), `plots.py`
+(`generate_quality_vs_throughput_plot`). `config.py` gained an optional
+`quality: QualityGateConfig | None = None` field (backward compatible —
+existing configs/tests without it are unaffected). `engine.py` runs the
+quality gate once per distinct `quantization_choices` entry (never once
+per candidate — quality depends only on model/backend/dataset/generation
+settings, not batching/cache/context/concurrency) and merges each
+candidate's quality check into its existing performance `ConstraintCheck`,
+so a quality-failing quantization choice automatically excludes every
+candidate built from it. `analysis.py`'s `rank_candidates` is unchanged in
+spirit (throughput-only sort among feasible candidates, quality is a gate
+not a second sort key — heterogeneous per-task metrics are never combined
+into one score); `compute_pareto_frontier` gained a fourth
+`quality_violation_count` dominance axis (a count, not a weighted score).
+CLI `optimize` command now prints the quality gate's per-quantization
+pass/fail and writes the comparison chart. `configs/optimizer_search.yaml`
+gained a real `quality:` section. `docs/optimizer.md` and `ARCHITECTURE.md`
+updated with a Day 17 section each.
+
+**Tests (new, this session):** `tests/unit/test_optimizer_quality.py` (12
+tests: cache-key determinism/sensitivity, all three violation kinds,
+reference-skip, missing-reference rejection, non-combinable note always
+present), `tests/integration/test_optimizer_quality_gate.py` (4 tests:
+caching across calls with zero extra backend starts, unknown-reference
+`ConfigurationError`, disabled-gate returns `None`, a real below-minimum
+violation end to end), plus one new test appended to
+`tests/integration/test_optimizer_engine.py` (full `run_optimizer` run
+where the quality gate excludes the only candidate, producing
+`recommendation=None` and an explanation naming the violation).
+
+**Test/lint results (measured, this session):** `pytest -q`: 355 passed, 1
+skipped, 3 failed (same 3 pre-existing, unrelated
+`test_hardware_detector.py::TestDetectGPU` failures documented in Day 16 —
+untouched this day). `ruff check src tests`: all checks passed. `mypy src`:
+no issues found (133 source files). All 24 pre-existing Day 14 optimizer
+tests still pass unchanged.
+
+**Real run (measured, this session):** `python -m inference_optimizer
+optimize --config configs/optimizer_search.yaml` with the new `quality:`
+section (dataset `data/eval/eval_v1.jsonl`, reference `q8_0`,
+`min_quality_score` 0.5 on qa/math_reasoning/structured_extraction/coding,
+`max_quality_degradation=0.10`) ran the quality gate exactly twice (once
+per quantization choice: `q4_k_m`, `q8_0`), reproducing Day 16's real
+measured scores exactly under identical deterministic settings
+(`qa=0.75`, `math_reasoning=coding=structured_extraction=1.0`,
+summarization mean ROUGE-L F1 `q4_k_m=0.488` vs. `q8_0=0.406`). Both
+quantization choices' quality gates reported `satisfied=True` (every
+minimum cleared; the summarization gap did not trigger a regression
+verdict). All 8 performance candidates still completed and were feasible;
+recommendation unchanged from Day 14 —
+`q4_k_m__batch_default__cache_off__ctx_128__c2` at 32.0 successful output
+tokens/sec — now with an explicit statement that quality was checked and
+passed, not merely unexamined. Pareto frontier: 5 of 8 candidates this run
+(all tied at `quality_violation_count=0`, so the new axis contributed
+nothing to this particular frontier). Full report:
+`reports/optimizer/optimizer_report.json`; chart:
+`reports/optimizer/quality_vs_throughput.png`.
+
+**Unresolved / deferred:**
+- Same small-sample caveat as Day 16: a 4-example-per-task-type dataset is
+  enough to catch a gross regression, not enough to statistically confirm
+  equivalence; every regression-comparison verdict this day was still
+  governed by Day 16's existing reliability floor.
+- The quality gate only evaluates the `quantization_choices` dimension —
+  by construction, batching/cache/context/concurrency do not change model
+  output on this project's backends, so they are not separately
+  re-evaluated; this is a design assumption, not independently verified
+  for every possible backend knob.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  (see Day 16) remain unrelated to this day's scope and were left as
+  found.

@@ -57,3 +57,28 @@ constraints:
   max_peak_process_rss_mb: null
   max_peak_gpu_memory_mb: null
   max_failure_rate: 0.1
+
+# Day 17 quality gate: reuses the Day 16 evaluation dataset/pipeline. Quality
+# is evaluated once per quantization choice (q4_k_m, q8_0), not once per
+# candidate; q8_0 is the reference (same model/tokenizer/revision/backend as
+# q4_k_m -- Day 9's comparability reasoning). min_quality_score thresholds
+# are set below the real Day 16 run's measured scores (qa=0.75,
+# math_reasoning/structured_extraction/coding=1.0 for both precisions) so
+# this demonstrates the gate passing on real measurements, not a contrived
+# failure; max_quality_degradation matches Day 16's own regression_threshold.
+quality:
+  enabled: true
+  eval_dataset_path: data/eval/eval_v1.jsonl
+  reference_quantization_id: q8_0
+  temperature: 0.0
+  top_p: 1.0
+  seed: 42
+  max_tokens: 64
+  coding_timeout_seconds: 5.0
+  min_quality_score:
+    qa: 0.5
+    math_reasoning: 0.5
+    structured_extraction: 0.5
+    coding: 0.5
+  max_quality_degradation: 0.10
+  cache_dir: results/optimizer/quality_cache

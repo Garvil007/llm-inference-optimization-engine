@@ -794,7 +794,11 @@ def optimize(
     configured p95-latency/peak-memory/failure-rate constraints by successful
     output tokens/sec, compute a Pareto frontier over latency/throughput/
     memory, and recommend the best observed configuration -- or explain why
-    none qualified. See docs/optimizer.md."""
+    none qualified. When `quality` is configured, Day 17 also runs Day 16's
+    output-quality evaluation once per quantization choice, excludes any
+    choice below its minimum quality score or regressed past the allowed
+    degradation relative to the reference, and adds a quality-violation-count
+    axis to the Pareto frontier. See docs/optimizer.md."""
     from inference_optimizer.optimizer import load_optimizer_config
 
     try:
@@ -837,7 +841,11 @@ def optimize(
 
 
 async def _run_optimize_command(search_config: OptimizerSearchConfig, output: Path) -> None:
-    from inference_optimizer.optimizer import run_optimizer, write_report_json
+    from inference_optimizer.optimizer import (
+        generate_quality_vs_throughput_plot,
+        run_optimizer,
+        write_report_json,
+    )
 
     report = await run_optimizer(search_config)
     report_path = write_report_json(report, output)
@@ -853,6 +861,22 @@ async def _run_optimize_command(search_config: OptimizerSearchConfig, output: Pa
         )
         typer.echo(f"{result.spec.id}: {status_detail}")
 
+    if report.quality_gate is None:
+        typer.echo("Quality gate: not configured for this run.")
+    else:
+        typer.echo(f"Quality gate (dataset {report.quality_gate.dataset_version}):")
+        for quantization_id, check in sorted(report.quality_gate.checks.items()):
+            outcome = report.quality_gate.outcomes[quantization_id]
+            if not check.satisfied:
+                reasons = "; ".join(f"[{v.kind}] {v.detail}" for v in check.violations)
+                typer.echo(f"  {quantization_id}: FAIL ({reasons})")
+            else:
+                typer.echo(
+                    f"  {quantization_id}: PASS (cache_hit={outcome.cache_hit}, "
+                    f"eval_report={outcome.eval_report_path})"
+                )
+        typer.echo(f"  {report.quality_gate.non_combinable_note}")
+
     typer.echo(f"Feasible candidates (satisfy constraints): {len(report.ranked_feasible)}")
     if report.recommendation is not None:
         rec = report.recommendation
@@ -867,6 +891,13 @@ async def _run_optimize_command(search_config: OptimizerSearchConfig, output: Pa
 
     typer.echo(f"Pareto frontier size: {len(report.pareto_frontier)}")
     typer.echo(report.search_scope_caveat)
+
+    plot_path = generate_quality_vs_throughput_plot(
+        report.results, report.quality_gate, output.parent
+    )
+    if plot_path is not None:
+        typer.echo(f"Performance-vs-quality chart: {plot_path}")
+
     typer.echo(f"Full report JSON: {report_path}")
 
 

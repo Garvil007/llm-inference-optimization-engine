@@ -40,6 +40,16 @@ def _run_ids(result: CandidateResult) -> list[str]:
 def rank_candidates(
     results: list[CandidateResult], constraint_checks: list[ConstraintCheck]
 ) -> list[RankedCandidate]:
+    """Ranks by mean successful output tokens/sec among candidates that
+    satisfied every constraint -- latency/memory (Day 14) and quality (Day
+    17) alike, since `constraint_checks[i].satisfied` already requires both.
+    Quality is therefore a gate on membership in this list, not a second
+    ranking key layered on top of throughput: Day 17 requirement 10 forbids
+    combining heterogeneous per-task-type quality metrics into one score, so
+    there is no single quality number to rank by. Each ranked candidate still
+    reports its `quality_violation_count` (0 for every entry here, since a
+    violation would have excluded it) for visibility in the report."""
+    checks_by_id = {check.candidate_id: check for check in constraint_checks}
     satisfied_ids = {check.candidate_id for check in constraint_checks if check.satisfied}
     feasible = [
         result
@@ -60,16 +70,35 @@ def rank_candidates(
                 result.aggregate.successful_output_tokens_per_second_mean  # type: ignore[union-attr]
             ),
             supporting_run_ids=_run_ids(result),
+            quality_violation_count=(
+                len(checks_by_id[result.spec.id].quality_violations)
+                if result.spec.id in checks_by_id
+                else 0
+            ),
         )
         for rank, result in enumerate(feasible, start=1)
     ]
 
 
-def compute_pareto_frontier(results: list[CandidateResult]) -> list[ParetoPoint]:
+def compute_pareto_frontier(
+    results: list[CandidateResult],
+    quality_violation_counts: dict[str, int] | None = None,
+) -> list[ParetoPoint]:
     """Non-dominated set over (maximize throughput, minimize p95 latency,
-    minimize peak memory) across every completed candidate, regardless of
-    constraint satisfaction -- the frontier shows tradeoffs available in the
-    tested search space, not just the feasible subset."""
+    minimize peak memory, minimize quality-violation count) across every
+    completed candidate, regardless of constraint satisfaction -- the
+    frontier shows tradeoffs available in the tested search space, not just
+    the feasible subset.
+
+    The quality axis is a violation *count*, not a weighted quality score:
+    Day 17 requirement 10 forbids combining heterogeneous per-task metrics
+    (exact-match accuracy, ROUGE-L, coding pass rate, ...) into one number,
+    but counting how many independent constraints a candidate violates is a
+    legitimate, honest integer to minimize alongside the other three axes.
+    `quality_violation_counts` defaults to empty (every candidate counted as
+    0) when no quality gate was configured, so the frontier degrades exactly
+    to Day 14's three-axis version."""
+    counts = quality_violation_counts or {}
     completed = [r for r in results if r.status == "completed" and r.aggregate is not None]
     points = [
         (
@@ -77,19 +106,24 @@ def compute_pareto_frontier(results: list[CandidateResult]) -> list[ParetoPoint]
             result.aggregate.successful_output_tokens_per_second_mean,  # type: ignore[union-attr]
             result.aggregate.latency_ms_p95_mean,  # type: ignore[union-attr]
             _peak_memory_mb(result),
+            counts.get(result.spec.id, 0),
         )
         for result in completed
     ]
 
     def _dominates(a: tuple, b: tuple) -> bool:
-        _, a_tp, a_lat, a_mem = a
-        _, b_tp, b_lat, b_mem = b
+        _, a_tp, a_lat, a_mem, a_qv = a
+        _, b_tp, b_lat, b_mem, b_qv = b
         a_lat_cmp = a_lat if a_lat is not None else float("inf")
         b_lat_cmp = b_lat if b_lat is not None else float("inf")
         a_mem_cmp = a_mem if a_mem is not None else float("inf")
         b_mem_cmp = b_mem if b_mem is not None else float("inf")
-        at_least_as_good = a_tp >= b_tp and a_lat_cmp <= b_lat_cmp and a_mem_cmp <= b_mem_cmp
-        strictly_better = a_tp > b_tp or a_lat_cmp < b_lat_cmp or a_mem_cmp < b_mem_cmp
+        at_least_as_good = (
+            a_tp >= b_tp and a_lat_cmp <= b_lat_cmp and a_mem_cmp <= b_mem_cmp and a_qv <= b_qv
+        )
+        strictly_better = (
+            a_tp > b_tp or a_lat_cmp < b_lat_cmp or a_mem_cmp < b_mem_cmp or a_qv < b_qv
+        )
         return at_least_as_good and strictly_better
 
     frontier = [
@@ -104,9 +138,10 @@ def compute_pareto_frontier(results: list[CandidateResult]) -> list[ParetoPoint]
             successful_output_tokens_per_second=throughput,
             latency_ms_p95=latency,
             peak_memory_mb=memory,
+            quality_violation_count=quality_violation_count,
             supporting_run_ids=_run_ids(result),
         )
-        for result, throughput, latency, memory in frontier
+        for result, throughput, latency, memory, quality_violation_count in frontier
     ]
 
 
@@ -139,8 +174,10 @@ def build_recommendation(
                 rationale=(
                     f"Best observed successful-output-tokens/sec "
                     f"({top.successful_output_tokens_per_second:.3f}) among candidates that "
-                    "satisfied every configured constraint, within this tested search space "
-                    "only -- never claimed optimal beyond it."
+                    "satisfied every configured constraint -- performance (latency/memory/"
+                    "failure-rate) and, when a quality gate was configured, quality relative "
+                    f"to the reference model -- within this tested search space only; never "
+                    "claimed optimal beyond it."
                 ),
             ),
             None,
@@ -161,6 +198,11 @@ def build_recommendation(
             lines.append(
                 f"{check.candidate_id}: {violation.constraint} limit={violation.limit}, "
                 f"observed={violation.observed} (missed by {margin:+.3f})"
+            )
+        for quality_violation in check.quality_violations:
+            lines.append(
+                f"{check.candidate_id}: quality[{quality_violation.task_type}] "
+                f"{quality_violation.kind}: {quality_violation.detail}"
             )
     explanation = (
         "No tested configuration satisfied all configured constraints. "

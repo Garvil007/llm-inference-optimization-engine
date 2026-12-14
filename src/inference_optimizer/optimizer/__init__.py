@@ -13,9 +13,13 @@ from inference_optimizer.optimizer.models import (
     OptimizerCandidateSpec,
     OptimizerReport,
     ParetoPoint,
+    QualityGateConfig,
+    QualityGateReport,
     RankedCandidate,
 )
 from inference_optimizer.optimizer.persistence import write_report_json
+from inference_optimizer.optimizer.plots import generate_quality_vs_throughput_plot
+from inference_optimizer.optimizer.quality import run_quality_gate
 from inference_optimizer.optimizer.search_space import build_candidates
 
 __all__ = [
@@ -26,10 +30,14 @@ __all__ = [
     "OptimizerReport",
     "OptimizerSearchConfig",
     "ParetoPoint",
+    "QualityGateConfig",
+    "QualityGateReport",
     "RankedCandidate",
     "build_candidates",
     "build_dry_run_plan",
+    "generate_quality_vs_throughput_plot",
     "load_optimizer_config",
     "run_optimizer",
+    "run_quality_gate",
     "write_report_json",
 ]

@@ -21,8 +21,9 @@ from inference_optimizer.optimizer.analysis import (
     rank_candidates,
 )
 from inference_optimizer.optimizer.config import OptimizerSearchConfig
-from inference_optimizer.optimizer.models import OptimizerReport
+from inference_optimizer.optimizer.models import ConstraintCheck, OptimizerReport
 from inference_optimizer.optimizer.objective import evaluate_constraints
+from inference_optimizer.optimizer.quality import run_quality_gate
 from inference_optimizer.optimizer.runner import run_optimization_search
 from inference_optimizer.optimizer.search_space import build_candidates
 
@@ -43,6 +44,14 @@ async def run_optimizer(
     run_started_at = datetime.now(UTC).isoformat()
     candidates, rejections = build_candidates(config)
 
+    # Quality is a property of the quantization choice alone (Day 17): run it
+    # once per distinct quantization choice, independent of the performance
+    # measurement below, so its result can gate every candidate that shares
+    # that choice without re-measuring quality per candidate.
+    quality_gate = await run_quality_gate(
+        config.quality, config.quantization_choices, backend_factory=backend_factory
+    )
+
     results = await run_optimization_search(
         config,
         candidates,
@@ -51,14 +60,36 @@ async def run_optimizer(
         backend_factory=backend_factory,
     )
 
-    constraint_checks = [
-        evaluate_constraints(result.spec.id, result.aggregate, config.constraints)
-        for result in results
-        if result.status == "completed" and result.aggregate is not None
-    ]
+    constraint_checks: list[ConstraintCheck] = []
+    for result in results:
+        if result.status != "completed" or result.aggregate is None:
+            continue
+        performance_check = evaluate_constraints(
+            result.spec.id, result.aggregate, config.constraints
+        )
+        quality_check = (
+            quality_gate.checks.get(result.spec.quantization.id)
+            if quality_gate is not None
+            else None
+        )
+        if quality_check is None:
+            constraint_checks.append(performance_check)
+        else:
+            constraint_checks.append(
+                ConstraintCheck(
+                    candidate_id=result.spec.id,
+                    satisfied=performance_check.satisfied and quality_check.satisfied,
+                    violations=performance_check.violations,
+                    quality_violations=quality_check.violations,
+                )
+            )
+
+    quality_violation_counts = {
+        check.candidate_id: len(check.quality_violations) for check in constraint_checks
+    }
 
     ranked_feasible = rank_candidates(results, constraint_checks)
-    pareto_frontier = compute_pareto_frontier(results)
+    pareto_frontier = compute_pareto_frontier(results, quality_violation_counts)
     recommendation, no_feasible_explanation = build_recommendation(
         ranked_feasible, results, constraint_checks
     )
@@ -71,6 +102,7 @@ async def run_optimizer(
         constraint_checks=constraint_checks,
         ranked_feasible=ranked_feasible,
         pareto_frontier=pareto_frontier,
+        quality_gate=quality_gate,
         recommendation=recommendation,
         no_feasible_explanation=no_feasible_explanation,
         search_scope_caveat=_SCOPE_CAVEAT,

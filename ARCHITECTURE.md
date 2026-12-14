@@ -916,6 +916,83 @@ says so explicitly rather than claiming quality was "preserved". See
 docs/evaluation.md for the full table and root-cause note on the shared
 `qa` miss.
 
+## Day 17: quality-aware configuration optimizer
+
+Extends Day 14's `optimizer/` with output-quality gating, wired through
+`optimizer/{models,config,quality,analysis,engine,plots}.py` and
+`python -m inference_optimizer optimize` unchanged (quality is activated by
+an optional `quality:` section in `configs/optimizer_search.yaml`).
+
+- `QualityGateConfig` (new, `models.py`): `eval_dataset_path`,
+  `reference_quantization_id`, Day 16 generation settings (`temperature`/
+  `top_p`/`seed`/`max_tokens`/`coding_timeout_seconds`), `min_quality_score`
+  (per-task_type absolute floor, dict), `max_quality_degradation` (reused
+  directly as Day 16 `comparison.py`'s regression threshold), `cache_dir`.
+- `quality.py::run_quality_gate`: quality is a property of (model config,
+  backend_type, dataset version, generation settings) only -- never of
+  batching/cache/context/concurrency -- so it runs Day 16's
+  `run_evaluation` **once per distinct `quantization_choices` entry**, not
+  once per `OptimizerCandidateSpec`, and caches the resulting `EvalRunReport`
+  on disk under `quality_cache_key()`'s sha256 of exactly those immutable
+  inputs (`results/optimizer/quality_cache/<key>.json`). A second run with
+  the same quantization/dataset/generation settings reuses the cached report
+  without starting a backend; a corrupted cache file falls back to
+  recomputing rather than crashing.
+- `quality.py::evaluate_quality_constraints`: for each quantization choice,
+  checks (a) every configured `min_quality_score` task_type against that
+  task's measured accuracy/mean_score -- a task absent from the evaluation
+  report is a `missing_quality_data` violation, **never** treated as passing
+  -- and (b) for every non-reference quantization, reuses Day 16's
+  `compare_runs` against the reference's `EvalRunReport`; any task whose
+  verdict is `"regression"` becomes a `regression_vs_reference` violation.
+  If the reference quantization itself has no completed evaluation, every
+  non-reference candidate is rejected too (`missing_quality_data`) -- there
+  is no basis to confirm it isn't a regression, so it is never silently
+  passed through. `QualityConstraintCheck.non_combinable_note` is always
+  present and states plainly that exact-match accuracy, JSON-match accuracy,
+  coding pass rate, and ROUGE-L F1 are never combined into one overall
+  quality score (Day 17 requirement 10) -- each is checked independently.
+- `engine.py::run_optimizer`: merges each candidate's quantization choice's
+  `QualityConstraintCheck` into its existing `ConstraintCheck`
+  (`satisfied = performance_satisfied and quality_satisfied`), so a
+  quality-failing quantization choice automatically excludes every
+  candidate built from it from `ranked_feasible` and the recommendation,
+  using the same machinery Day 14 already had for latency/memory/
+  failure-rate constraints.
+- `analysis.py`: `rank_candidates` still sorts by throughput alone among
+  candidates that passed every constraint (quality included) -- there is no
+  single quality score to rank by, so quality is a gate on list membership,
+  not a second sort key, consistent with requirement 10.
+  `compute_pareto_frontier` gained a fourth dominance axis,
+  `quality_violation_count` (an integer count of violated quality
+  constraints, never a weighted score), so the frontier reflects
+  performance-quality tradeoffs (requirement 7) without fabricating a
+  combined number; it defaults to 0 for every candidate when no quality
+  gate is configured, exactly reproducing Day 14's three-axis frontier.
+- `plots.py::generate_quality_vs_throughput_plot`: a bar chart of each
+  quantization choice's best observed throughput, colored pass/green or
+  fail/red by its quality-gate outcome, annotated with its violation count
+  -- the comparison chart from requirement 8 -- written to
+  `reports/optimizer/quality_vs_throughput.png`.
+
+**A real run** (`configs/optimizer_search.yaml`'s existing 8-candidate
+search, q4_k_m vs. q8_0, now with `quality:` configured against
+`data/eval/eval_v1.jsonl`, reference `q8_0`) ran the quality gate exactly
+twice (once per quantization choice, not once per candidate) and reproduced
+Day 16's real measured scores exactly (deterministic generation, same
+dataset/settings): both precisions scored `qa=0.75`,
+`math_reasoning=coding=structured_extraction=1.0`, and summarization mean
+ROUGE-L F1 `q4_k_m=0.488` vs. `q8_0=0.406` -- both passed every configured
+`min_quality_score`, and the summarization difference did not trigger
+`compare_runs`'s regression rule, so both quantization choices' quality
+gates reported `satisfied=True`. All 8 performance candidates still
+completed and were feasible; the recommendation remained
+`q4_k_m__batch_default__cache_off__ctx_128__c2` at 32.0 successful output
+tokens/sec -- unchanged from Day 14's result, now with an explicit
+confirmation that quality was checked and passed, not merely unexamined.
+See docs/optimizer.md's Day 17 section for the full table and the tests
+that exercise exclusion when quality does fail.
+
 ## Not yet built
 
 A real run confirming the

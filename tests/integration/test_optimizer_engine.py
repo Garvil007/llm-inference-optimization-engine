@@ -23,9 +23,25 @@ from inference_optimizer.optimizer.models import (
     CacheChoice,
     ContextChoice,
     OptimizerConstraints,
+    QualityGateConfig,
     QuantizationChoice,
 )
 from inference_optimizer.workload.models import PromptRecord
+
+
+def _write_eval_dataset(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '{"id": "qa-1", "task_type": "qa", "prompt": "capital of France?", '
+        '"reference_answer": "Paris"}\n',
+        encoding="utf-8",
+    )
+    manifest_path = path.with_suffix("").with_suffix(".manifest.json")
+    manifest_path.write_text(
+        '{"version": "v1", "created_at": "2026-01-01", "example_count": 1, '
+        '"task_type_counts": {"qa": 1}, "description": "test"}',
+        encoding="utf-8",
+    )
 
 
 def _write_dataset(path: Path, count: int = 3) -> None:
@@ -189,3 +205,40 @@ async def test_backend_startup_failure_marks_group_unavailable_not_fabricated(
     assert report.results[0].unavailable_reason == "GGUF file not found"
     assert report.recommendation is None
     assert "no basis" in (report.no_feasible_explanation or "")
+
+
+@pytest.mark.asyncio
+async def test_quality_gate_excludes_candidate_below_minimum_score(tmp_path: Path) -> None:
+    # FakeBackend always answers "token token token token " regardless of
+    # prompt, which fails exact_match against the eval example's reference
+    # answer "Paris" -- accuracy 0.0, below the configured minimum of 0.5.
+    # The candidate's performance constraints are trivially satisfiable, so
+    # this isolates the quality gate as the sole reason for exclusion.
+    eval_dataset_path = tmp_path / "eval.jsonl"
+    _write_eval_dataset(eval_dataset_path)
+
+    config = _config(
+        tmp_path,
+        constraints=OptimizerConstraints(max_p95_latency_ms=60000.0, max_failure_rate=1.0),
+        quality=QualityGateConfig(
+            eval_dataset_path=eval_dataset_path,
+            reference_quantization_id="q4",
+            min_quality_score={"qa": 0.5},
+            cache_dir=tmp_path / "quality_cache",
+        ),
+    )
+
+    report = await run_optimizer(
+        config,
+        token_counter=FixedTokenCounter([4]),
+        backend_factory=lambda _backend_type, model_config, backend_config: FakeBackend(
+            model_config, backend_config
+        ),
+    )
+
+    assert report.quality_gate is not None
+    assert report.quality_gate.checks["q4"].satisfied is False
+    assert report.ranked_feasible == []
+    assert report.recommendation is None
+    assert "quality" in (report.no_feasible_explanation or "")
+    assert report.constraint_checks[0].quality_violations != []
