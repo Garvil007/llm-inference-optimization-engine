@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 17)
+## Current architecture (Day 18)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -263,3 +263,32 @@ quality gates `satisfied=True`, and kept the Day 14 recommendation
 (`q4_k_m__batch_default__cache_off__ctx_128__c2`, 32.0 successful output
 tokens/sec) -- now with quality explicitly checked, not merely unexamined.
 See docs/optimizer.md's Day 17 section.
+Day 18 adds reliability/fault-injection testing: `api/concurrency.py`'s
+`ConcurrencyLimiter` gained a bounded-queue `admission_mode` alongside
+Day 10's reject-immediately default (`ApiSettings.admission_mode`/
+`max_queue_size`/`max_queue_wait_seconds`); `api/app.py` gained a
+pre-admission context-limit guard (approximate chars/token estimate,
+`422`) and an opt-in `api/memory_guard.py::MemoryGuard` pre-admission
+memory-pressure check (`503`, real `psutil` reading, disabled by default);
+`exceptions.py` gained `ResourceExhaustedError` (503). New `reliability/`
+package (`config`/`fault_backend`/`models`/`runner`/`persistence`/
+`findings`) drives the real FastAPI app in-process over
+`httpx.ASGITransport` against a controllable `FaultInjectingBackend`
+double through all ten Day 18 fault scenarios (backend not responding,
+timeout, worker crash, excessive concurrency under both admission modes,
+invalid input, context-limit overflow, partial streaming, client
+cancellation, memory pressure, restart/recovery) plus a healthy baseline,
+via `python -m inference_optimizer reliability-test`. 40 new automated
+tests (mocked backend) across `test_concurrency_queue.py`,
+`test_reliability_fault_backend.py`, `test_api_reliability.py`,
+`test_reliability_runner.py`; a safe, bounded real-backend check
+(opt-in, `RUN_REAL_BACKEND_TESTS=1`) lives in
+`tests/integration/test_reliability_real.py`. **A real run** against
+`configs/reliability.yaml` found every pure-fault scenario fails exactly
+as designed with zero hangs, `excessive_concurrency_queue` recovered more
+requests than reject mode under an identical burst (4/10 vs. 2/10, after
+retuning `queue_max_wait_seconds` once the original value proved shorter
+than the fixture's own service time), and `backend_restart_recovery` went
+from 100% failure during the simulated fault window to 100% success
+after a controlled restart, with a measured time-to-first-success. See
+docs/reliability.md.

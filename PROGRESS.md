@@ -1528,3 +1528,123 @@ nothing to this particular frontier). Full report:
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   (see Day 16) remain unrelated to this day's scope and were left as
   found.
+
+## Day 18: reliability and fault-injection testing
+
+**Task:** test the inference service under failure conditions and
+sustained load (backend not responding, request timeout, worker crash,
+excessive concurrency, invalid input, context-limit overflow, partial
+streaming, client cancellation, memory pressure/OOM, controlled restart
+and recovery); add configurable admission control and bounded request
+queues; capture rejection rate/error types/recovery behavior/latency
+degradation; build automated mocked-backend fault-injection tests; run
+safe real-world stress tests where hardware allows; document limitations.
+
+**Files touched:**
+- `src/inference_optimizer/api/concurrency.py` — `ConcurrencyLimiter`
+  gained a second `admission_mode` ("queue"), bounded by `max_queue_size`/
+  `max_queue_wait_seconds`, via `asyncio.Condition`.
+- `src/inference_optimizer/api/config.py` — `ApiSettings` gained
+  `admission_mode`, `max_queue_size`, `max_queue_wait_seconds`,
+  `min_available_memory_mb` (all backward-compatible defaults).
+- `src/inference_optimizer/api/memory_guard.py` (new) — `MemoryGuard`,
+  opt-in pre-admission memory-pressure check, injectable reading function.
+- `src/inference_optimizer/api/app.py` — wired the memory guard and a new
+  `_context_limit_violation` pre-admission check into both `/generate` and
+  `/generate/stream`; added a `MemoryPressureRejected` exception handler
+  (503); `create_app()` gained an optional `memory_guard` parameter.
+- `src/inference_optimizer/exceptions.py` — new `ResourceExhaustedError`,
+  added to `api/app.py`'s `_SERVICE_UNAVAILABLE_ERRORS` (503).
+- `src/inference_optimizer/reliability/{__init__,config,fault_backend,
+  models,runner,persistence,findings}.py` (new package).
+- `src/inference_optimizer/cli/main.py` — new `reliability-test` command.
+- `configs/reliability.yaml` (new).
+- `tests/unit/test_concurrency_queue.py` (7 tests, new),
+  `tests/unit/test_reliability_fault_backend.py` (9, new),
+  `tests/unit/test_api_reliability.py` (19, new),
+  `tests/unit/test_reliability_runner.py` (5, new).
+- `tests/integration/test_reliability_real.py` (new, opt-in real-backend
+  check, same `RUN_REAL_BACKEND_TESTS=1` convention as
+  `test_llama_cpp_smoke.py`).
+- `docs/reliability.md` (new), `ARCHITECTURE.md`, `CLAUDE.md` — Day 18
+  sections added.
+
+**Design decisions:**
+- Bounded queueing was added as a genuinely new admission mode, not a
+  replacement for Day 10's reject-immediately default — both are opt-in
+  via `ApiSettings.admission_mode`, defaulting to "reject" so no existing
+  behavior/test changes without an explicit config change.
+- The context-limit guard uses an explicitly-labeled chars-per-token
+  *estimate* (never claims an exact tokenizer count), consistent with the
+  project's measured-vs-estimated-vs-unavailable rule — it is a cheap
+  pre-admission guard, not a replacement for the backend's own accounting.
+- The memory-pressure guard checks real `psutil` system memory but is
+  disabled by default (`min_available_memory_mb=0`) and, in every test,
+  is driven by an **injected fake reading** — never by actually degrading
+  this host's real available memory, per the project's hard rule against
+  intentionally exhausting the host machine.
+- `FaultInjectingBackend` (mocked backend) is a new, more general double
+  than Day 4's existing `FakeBackend` in `tests/unit/test_api.py` — kept
+  separate rather than merged, since `FakeBackend` is already in active
+  use by Day 4's own test suite and this day's scenarios needed
+  `start()`/`stop()` lifecycle semantics `FakeBackend` has no reason to
+  have.
+- Every Day 18 scenario runs in-process over `httpx.ASGITransport`
+  against the real `create_app()` — no new server, no new subprocess for
+  the automated suite; only the opt-in real-backend integration test
+  spawns a real `llama_cpp.server`.
+
+**Test outcomes (measured, this session):** `pytest tests/unit -q`: 372
+passed, 3 failed (same pre-existing, unrelated
+`test_hardware_detector.py::TestDetectGPU` failures documented since
+Day 16 — untouched this day), including all 40 new Day 18 tests across
+the four new/changed unit test files. `ruff check src/inference_optimizer/
+reliability src/inference_optimizer/api`: all checks passed (one line
+length violation found and fixed in `findings.py` during this session).
+The new `tests/integration/test_reliability_real.py` is skip-by-default
+(`RUN_REAL_BACKEND_TESTS` unset in this session) — not executed against
+the real backend this run; its logic was validated indirectly via the
+in-process suite's own `backend_restart_recovery` scenario and via
+`test_api_reliability.py::TestRestartRecovery`, both of which exercise
+the identical `stop()`/during-fault/`start()`/recovery sequence against
+`FaultInjectingBackend` instead of the real llama.cpp backend.
+
+**Real run (measured, this session):** `python -m inference_optimizer
+reliability-test` against `configs/reliability.yaml` ran all ten fault
+scenarios plus a healthy baseline in-process. Every pure-fault scenario
+failed exactly as designed with zero hangs and zero unexpected error
+types (`backend_not_responding`/`request_timeout`/`partial_streaming`/
+`memory_pressure` each 100% failure rate, matching their single expected
+error type). `excessive_concurrency_queue` succeeded on 4/10 requests vs.
+`excessive_concurrency_reject`'s 2/10 under an identical burst (2
+admitted immediately, 2 more admitted after queueing, 6 rejected because
+the bounded queue itself was already full) — found only after retuning
+`queue_max_wait_seconds` from 0.3s to 0.5s in `configs/reliability.yaml`
+during this session, since the original value was shorter than the
+fixture's own service time and degenerated to reject-mode behavior (a
+real, measured tuning dependency, documented in docs/reliability.md).
+`backend_restart_recovery` saw 100% failure during the simulated fault
+window and 100% success on every post-recovery request, with a measured
+(not estimated) time-to-first-success-after-restart. Overall rejection
+rate across all twelve scenarios: 23.8%. Full report:
+`results/reliability/reliability_report.json`; findings doc:
+`reports/reliability/findings.md`.
+
+**Unresolved / deferred:**
+- The automated suite validates the API layer's fault handling against a
+  mocked backend, not a real backend's actual low-level failure behavior
+  under the same fault conditions — the real-backend integration test is
+  a small, intentionally bounded bridge, not a full real-backend
+  fault-injection matrix (there is no mechanism here to actually
+  SIGKILL/freeze a real `llama_cpp.server` subprocess on demand; `stop()`/
+  `start()` are a controlled shutdown, not a crash).
+- The context-limit guard's heuristic is approximate by construction and
+  was not replaced with the project's existing optional real-tokenizer
+  path (`benchmark/token_counter.py`'s `HFTokenizerCounter`) this day, to
+  keep the hot-path guard dependency-free; wiring it in is listed as a
+  possible improvement in docs/reliability.md.
+- The memory-pressure guard is system-wide, not per-request — it reduces
+  OOM exposure but cannot guarantee any specific request would or would
+  not have exhausted memory.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from inference_optimizer.api.concurrency import AdmissionRejected, ConcurrencyLimiter
 from inference_optimizer.api.config import ApiSettings, get_api_settings
+from inference_optimizer.api.memory_guard import MemoryGuard, MemoryPressureRejected
 from inference_optimizer.api.metrics import Metrics
 from inference_optimizer.api.schemas import (
     ErrorResponse,
@@ -28,14 +29,41 @@ from inference_optimizer.api.schemas import (
     ModelInfo,
 )
 from inference_optimizer.backends import InferenceBackend, create_backend, load_model_config
+from inference_optimizer.backends.models import ModelConfig
 from inference_optimizer.exceptions import (
     BackendConnectionError,
     BackendStartupError,
     InferenceOptimizerError,
     ModelLoadError,
+    ResourceExhaustedError,
     UnsupportedHardwareError,
 )
 from inference_optimizer.logging import configure_logging, get_logger
+
+_CHARS_PER_TOKEN_ESTIMATE = 4
+"""Rough English heuristic (~4 chars/token) used only for the pre-admission
+context-limit guard below. Deliberately not a real tokenizer count: the
+guard's job is to reject obviously-oversized requests cheaply, before paying
+for admission/generation, not to replace the backend's own exact accounting.
+Always labeled "estimated" in the rejection detail -- never presented as exact.
+"""
+
+
+def _context_limit_violation(body: GenerateRequest, model_config: ModelConfig) -> str | None:
+    requested_max_tokens = (
+        body.max_tokens if body.max_tokens is not None else model_config.default_params.max_tokens
+    )
+    estimated_prompt_tokens = max(1, len(body.prompt) // _CHARS_PER_TOKEN_ESTIMATE)
+    total_estimated = estimated_prompt_tokens + requested_max_tokens
+    if total_estimated > model_config.context_limit:
+        return (
+            f"Estimated prompt+max_tokens tokens ({estimated_prompt_tokens}+"
+            f"{requested_max_tokens}={total_estimated}) exceeds model context_limit "
+            f"({model_config.context_limit}). Prompt token count is an approximate "
+            f"heuristic (~{_CHARS_PER_TOKEN_ESTIMATE} chars/token), not an exact "
+            f"tokenizer count."
+        )
+    return None
 
 logger = get_logger(__name__)
 
@@ -44,24 +72,37 @@ _SERVICE_UNAVAILABLE_ERRORS = (
     BackendStartupError,
     ModelLoadError,
     UnsupportedHardwareError,
+    ResourceExhaustedError,
 )
 
 
 def create_app(
-    settings: ApiSettings | None = None, backend: InferenceBackend | None = None
+    settings: ApiSettings | None = None,
+    backend: InferenceBackend | None = None,
+    memory_guard: MemoryGuard | None = None,
 ) -> FastAPI:
     """Build the FastAPI app.
 
     `backend` lets tests inject a fake InferenceBackend directly, so the test suite
     never spawns a real llama.cpp/vLLM subprocess. Production code (the `serve` CLI
     command) leaves it None and the lifespan constructs a real one from `settings`.
+
+    `memory_guard` lets tests inject a deterministic fake available-memory reading
+    (see api/memory_guard.py) instead of the real psutil-backed one, so the
+    memory-pressure fault scenario never has to actually exhaust host RAM.
     """
     resolved_settings = settings or get_api_settings()
     configure_logging()
 
     state: dict[str, object] = {
         "metrics": Metrics(),
-        "limiter": ConcurrencyLimiter(resolved_settings.concurrency_limit),
+        "limiter": ConcurrencyLimiter(
+            resolved_settings.concurrency_limit,
+            mode=resolved_settings.admission_mode,
+            max_queue_size=resolved_settings.max_queue_size,
+            max_queue_wait_seconds=resolved_settings.max_queue_wait_seconds,
+        ),
+        "memory_guard": memory_guard or MemoryGuard(resolved_settings.min_available_memory_mb),
     }
 
     @asynccontextmanager
@@ -96,6 +137,9 @@ def create_app(
 
     def _metrics() -> Metrics:
         return state["metrics"]  # type: ignore[return-value]
+
+    def _memory_guard() -> MemoryGuard:
+        return state["memory_guard"]  # type: ignore[return-value]
 
     @app.middleware("http")
     async def request_context_middleware(request: Request, call_next: Callable) -> Response:
@@ -145,6 +189,13 @@ def create_app(
         request_id = request.headers.get("X-Request-ID", "unknown")
         return _error_response(429, "too_many_requests", str(exc), request_id)
 
+    @app.exception_handler(MemoryPressureRejected)
+    async def _handle_memory_pressure(
+        request: Request, exc: MemoryPressureRejected
+    ) -> JSONResponse:
+        request_id = request.headers.get("X-Request-ID", "unknown")
+        return _error_response(503, "insufficient_memory", str(exc), request_id)
+
     @app.exception_handler(TimeoutError)
     async def _handle_timeout(request: Request, exc: TimeoutError) -> JSONResponse:
         request_id = request.headers.get("X-Request-ID", "unknown")
@@ -191,8 +242,12 @@ def create_app(
         return params
 
     @app.post("/generate", response_model=GenerateResponse)
-    async def generate(body: GenerateRequest, request: Request) -> GenerateResponse:
+    async def generate(body: GenerateRequest, request: Request) -> GenerateResponse | Response:
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        violation = _context_limit_violation(body, _backend().model_info)
+        if violation is not None:
+            return _error_response(422, "context_limit_exceeded", violation, request_id)
+        _memory_guard().check()
         timeout = body.timeout_seconds or resolved_settings.default_request_timeout_seconds
         start = time.monotonic()
         async with _limiter().admit():
@@ -211,8 +266,12 @@ def create_app(
         )
 
     @app.post("/generate/stream")
-    async def generate_stream(body: GenerateRequest, request: Request) -> StreamingResponse:
+    async def generate_stream(body: GenerateRequest, request: Request) -> Response:
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        violation = _context_limit_violation(body, _backend().model_info)
+        if violation is not None:
+            return _error_response(422, "context_limit_exceeded", violation, request_id)
+        _memory_guard().check()
         timeout = body.timeout_seconds or resolved_settings.default_request_timeout_seconds
 
         # Admission must be checked *before* StreamingResponse is constructed: once the

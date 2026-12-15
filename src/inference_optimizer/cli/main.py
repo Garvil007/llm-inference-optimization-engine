@@ -1030,6 +1030,65 @@ async def _run_evaluate_command(config_path: Path) -> None:
             typer.echo(f"Full regression report JSON: {regression_path}")
 
 
+@app.command("reliability-test")
+def reliability_test(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/reliability.yaml"), help="Reliability test config YAML."
+    ),
+    reports_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/reliability"), help="Where to write the findings document."
+    ),
+) -> None:
+    """Run the Day 18 reliability/fault-injection suite: backend-not-responding,
+    request timeout, worker crash, excessive concurrency (reject and bounded-
+    queue admission control), invalid input, context-limit, partial streaming,
+    client cancellation, memory pressure, and restart/recovery -- all in-process
+    against a FaultInjectingBackend (no subprocess, no real model, no exhausted
+    host resources). See docs/reliability.md.
+    """
+    asyncio.run(_run_reliability_test_command(config, reports_dir))
+
+
+async def _run_reliability_test_command(config_path: Path, reports_dir: Path) -> None:
+    from inference_optimizer.reliability import (
+        load_reliability_config,
+        run_reliability_suite,
+        write_findings_markdown,
+        write_outcomes_jsonl,
+        write_report_json,
+    )
+
+    try:
+        reliability_config = load_reliability_config(config_path)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load reliability config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    report = await run_reliability_suite(reliability_config)
+
+    reliability_config.output_dir.mkdir(parents=True, exist_ok=True)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    report_json_path = write_report_json(
+        report, reliability_config.output_dir / "reliability_report.json"
+    )
+    outcomes_path = write_outcomes_jsonl(
+        report, reliability_config.output_dir / "reliability_outcomes.jsonl"
+    )
+    findings_path = write_findings_markdown(report, reports_dir / "findings.md")
+
+    for scenario in report.scenarios:
+        typer.echo(
+            f"{scenario.scenario}: {scenario.successful_requests}/{scenario.total_requests} "
+            f"succeeded, failure_rate={scenario.failure_rate:.0%}, "
+            f"rejection_rate={scenario.rejection_rate:.0%}, "
+            f"p95_latency_ms={scenario.latency_ms.p95}"
+        )
+    typer.echo(f"Overall rejection rate: {report.overall_rejection_rate:.1%}")
+    typer.echo(f"Raw outcomes: {outcomes_path}")
+    typer.echo(f"Report JSON: {report_json_path}")
+    typer.echo(f"Findings document: {findings_path}")
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

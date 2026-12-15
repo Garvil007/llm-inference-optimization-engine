@@ -993,6 +993,66 @@ confirmation that quality was checked and passed, not merely unexamined.
 See docs/optimizer.md's Day 17 section for the full table and the tests
 that exercise exclusion when quality does fail.
 
+## Day 18: reliability and fault-injection testing
+
+Adds `reliability/{config,fault_backend,models,runner,persistence,
+findings}.py` and `python -m inference_optimizer reliability-test`, plus
+two changes inside the Day 4 service itself.
+
+- **Service changes**: `api/concurrency.py`'s `ConcurrencyLimiter` gained a
+  second `admission_mode` ("queue" alongside Day 10's "reject"): up to a
+  configurable `max_queue_size` over-limit requests may wait up to
+  `max_queue_wait_seconds` for a free slot before being rejected, via
+  `asyncio.Condition` (not `Semaphore`, which has no non-blocking
+  try-acquire and no separate queue-depth cap). `api/memory_guard.py`
+  (new) adds an opt-in pre-admission memory-pressure check
+  (`ApiSettings.min_available_memory_mb`, default 0/disabled) using
+  `psutil.virtual_memory().available`, injectable for tests. `api/app.py`
+  gained a pre-admission context-limit guard (`_context_limit_violation`,
+  ~4 chars/token heuristic, always labeled an estimate) rejecting oversized
+  prompts with `422` before they reach the backend. `exceptions.py` gained
+  `ResourceExhaustedError`, mapped to `503` alongside the existing
+  backend-unavailable errors.
+- `reliability/fault_backend.py::FaultInjectingBackend`: a controllable
+  `InferenceBackend` test double (no subprocess, no real model) with six
+  scenarios (`none`/`not_responding`/`hang`/`process_terminated`/
+  `crash_mid_stream`/`oom`); `stop()`/`start()` toggle a "process down" flag
+  so a restart-and-recovery cycle is just two lifecycle calls on the same
+  instance.
+- `reliability/runner.py::run_reliability_suite`: drives the real FastAPI
+  app (`api/app.py::create_app`) in-process over `httpx.ASGITransport`
+  through all ten Day 18 fault scenarios plus a healthy baseline, using
+  `benchmark/aggregate.py`'s existing `_stats` helper (same reuse
+  convention as `loadtest/closed_loop.py`) for latency percentiles.
+  `reliability/models.py` defines `ScenarioAttempt`/`ScenarioResult`/
+  `RecoveryObservation`/`ReliabilitySuiteReport`, tracking rejection rate,
+  error-type counts, and (for the restart scenario) fault-window vs.
+  post-recovery failure counts and time-to-first-success.
+- Automated tests (mocked backend, no real model):
+  `tests/unit/test_reliability_fault_backend.py` (9),
+  `tests/unit/test_api_reliability.py` (19, all ten scenarios through the
+  real app), `tests/unit/test_concurrency_queue.py` (7, bounded-queue
+  admission control in isolation), `tests/unit/test_reliability_runner.py`
+  (5, suite-level aggregation). Safe real-backend check (opt-in, same
+  `RUN_REAL_BACKEND_TESTS=1` convention as `test_llama_cpp_smoke.py`):
+  `tests/integration/test_reliability_real.py` -- 3 bounded requests, a
+  controlled stop/start restart, verifying real recovery without a
+  capacity benchmark (Day 10's `load-test` already covers that).
+
+**A real run** (`python -m inference_optimizer reliability-test` against
+`configs/reliability.yaml`) found: every non-admission fault scenario fails
+exactly as designed with no hangs (`backend_not_responding`/`request_
+timeout`/`partial_streaming`/`memory_pressure` all 100% failure, 0%
+unexpected errors); `excessive_concurrency_queue` succeeded on 4/10 vs.
+`reject`'s 2/10 under the identical burst (the measured, run-specific
+benefit of bounded queueing); the restart scenario recovered 100% of
+post-recovery requests after a 100%-failure fault window; and the
+client-cancellation scenario confirmed (via a separately instrumented
+check, not just the aggregate) that a cancelled stream's admission slot is
+released immediately, not leaked. See docs/reliability.md for the full
+table, the real measured numbers, and the caveats on what the in-process
+suite does and does not prove about a real backend's behavior.
+
 ## Not yet built
 
 A real run confirming the

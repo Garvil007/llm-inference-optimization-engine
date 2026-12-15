@@ -1,0 +1,28 @@
+# Day 18 reliability-test config. Every scenario runs in-process against a
+# FaultInjectingBackend (no subprocess, no real model, no real server) -- see
+# docs/reliability.md. Numbers are kept small so the full suite runs in a
+# few seconds and never pressures real host resources.
+
+prompt: "Name one primary color."
+max_tokens: 16
+
+requests_per_scenario: 10
+concurrency_per_scenario: 4
+request_timeout_seconds: 1.0
+
+excessive_concurrency_limit: 2
+excessive_concurrency_requests: 10
+slow_backend_delay_seconds: 0.15
+
+queue_max_size: 2
+queue_max_wait_seconds: 0.5
+
+hang_seconds: 5.0
+crash_after_chunks: 1
+
+min_available_memory_mb_for_guard_test: 10000000.0
+
+restart_recovery_requests_before: 5
+restart_recovery_requests_after: 5
+
+output_dir: results/reliability

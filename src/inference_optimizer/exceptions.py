@@ -27,3 +27,9 @@ class BackendConnectionError(InferenceOptimizerError):
 
 class UnsupportedHardwareError(InferenceOptimizerError):
     """Raised when a backend can't run on the current OS/GPU combination."""
+
+
+class ResourceExhaustedError(InferenceOptimizerError):
+    """Raised when a backend fails to allocate resources it needs for a request
+    (e.g. KV cache) under memory pressure -- an OOM-like failure, surfaced as a
+    typed, catchable error rather than letting a raw MemoryError propagate."""
