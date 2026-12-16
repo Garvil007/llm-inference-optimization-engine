@@ -1648,3 +1648,132 @@ rate across all twelve scenarios: 23.8%. Full report:
   not have exhausted memory.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+**Post-session security fix:** an automated review flagged
+`docker-compose.yml:30` hardcoding `GF_SECURITY_ADMIN_PASSWORD=admin` and
+publishing Prometheus/Grafana on `0.0.0.0`. Fixed: both port mappings are
+now bound to `127.0.0.1` only, and the admin password is required from an
+untracked `.env` (`GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?...}`,
+`.env.example` added, `.env` already gitignored) — `docker compose up`
+fails fast instead of running with a guessable default.
+
+## Day 19: production-style Prometheus monitoring
+
+**Task:** Add production-style monitoring. Integrate Prometheus metrics
+with the FastAPI service, instrumenting total/successful/failed inference
+requests, request-duration and TTFT histograms, output token counts and
+throughput, concurrent requests, queue depth, model/backend health, and
+CPU/GPU metrics where supported, with bounded label cardinality (never a
+request ID or raw prompt). Provide Prometheus config, Grafana provisioning
++ dashboard, a local Docker Compose setup where supported, tests for
+metrics correctness, real histograms (not averaged percentiles), scrape
+verification if containers are available, and documentation.
+
+**Files touched:**
+- `src/inference_optimizer/api/metrics.py` — full rewrite on
+  `prometheus_client` (Counter/Histogram/Gauge, per-instance
+  `CollectorRegistry`), replacing Day 4's hand-rolled text exposition.
+- `src/inference_optimizer/api/app.py` — middleware updated to the new
+  (now synchronous) `Metrics` API and to update `queue_depth`; `/generate`
+  and `/generate/stream` record inference success/failure, TTFT, and
+  approximate output tokens; `/health` updates the backend-health gauge;
+  a new `RequestValidationError` handler records pydantic validation
+  failures as a bounded `validation_error` error_type; `/metrics` now
+  calls `Metrics.render()`.
+- `pyproject.toml` — added `prometheus-client>=0.20,<0.22` to the
+  `serving` extra.
+- `tests/unit/test_metrics.py` (new, 12 tests).
+- `monitoring/prometheus.yml`, `monitoring/grafana/provisioning/
+  datasources/datasource.yml`, `monitoring/grafana/provisioning/
+  dashboards/dashboard.yml`, `monitoring/grafana/dashboards/
+  inference_optimizer.json` (new).
+- `docker-compose.yml` (new, repo root) — Prometheus + Grafana only.
+- `docs/monitoring.md` (new).
+- `CLAUDE.md`, `ARCHITECTURE.md` — Day 19 sections added.
+
+**Design decisions:**
+- Each `Metrics()` owns its own `CollectorRegistry` rather than the global
+  default one: `create_app()` is called many times per process throughout
+  this project's existing test suite, and the default registry raises
+  `ValueError: Duplicated timeseries` on a second registration of the
+  same metric name.
+- `output_tokens` is a single `Histogram`, not a `Histogram` + a separate
+  `Counter`: a Histogram already exposes a cumulative `_sum` series, so
+  `rate(inference_optimizer_output_tokens_sum[5m])` directly gives output
+  token throughput (brief item 6) without a second, duplicate running
+  total under a different name.
+- Output token counts are an approximate whitespace-based count
+  (`benchmark/token_counter.py`'s `WhitespaceApproxCounter`, reused, not
+  duplicated), not a real tokenizer — same dependency-free-hot-path
+  decision Day 18 made for the context-limit guard. Metric HELP text says
+  "approximate" explicitly; never presented as exact.
+- CPU/GPU metrics are sampled once per `/metrics` scrape (pull), reusing
+  Day 8's `profiler/sampler.py::sample_resources()` unchanged, rather than
+  a background sampling thread — matches Prometheus's own pull model and
+  keeps the service itself free of a new background task. A field
+  `sample_resources()` cannot read (no GPU, a psutil error) is left
+  unset, never written as a fabricated 0; `gpu_available` is always set
+  so "no GPU" stays visible rather than silent.
+- Queue depth is read from Day 18's `ConcurrencyLimiter.queued` directly
+  in the request middleware (before and after `call_next`), rather than
+  adding a new callback/observer hook into `ConcurrencyLimiter` itself —
+  no behavior change to that class was needed.
+- Every label (method, path/endpoint, status, outcome, error_type,
+  backend_type) is drawn from a small closed set fixed in code; verified
+  directly by a test that posts a traceable request ID and a distinctive
+  prompt string and asserts neither appears anywhere in the `/metrics`
+  response text.
+- The monitoring stack's `docker-compose.yml` runs only Prometheus +
+  Grafana, scraping a host-run `serve` process via `host.docker.internal`
+  — containerizing the service itself was judged out of scope given this
+  project's already-fragile pinned `llama-cpp-python==0.3.2` CPU wheel and
+  GGUF checkpoint setup on Windows.
+
+**Test outcomes (measured, this session):**
+- `pytest tests/unit/test_metrics.py -q` → **12 passed**.
+- `pytest tests/unit -q` (full suite) → **384 passed, 3 failed** — the
+  same pre-existing, unrelated `test_hardware_detector.py::TestDetectGPU`
+  failures documented since Day 16/18 (this machine's working `pynvml`
+  defeats those tests' nvidia-smi-fallback monkeypatches). Zero
+  regressions from Day 19's changes.
+- `ruff check` on every touched/new file → clean (one real issue found
+  and fixed: an unsorted import block in `metrics.py` and an unused
+  `pytest` import in `test_metrics.py`, both via `ruff check --fix`).
+- `mypy src/inference_optimizer/api` → `Success: no issues found in 7
+  source files`.
+- `python -c "import json; json.load(open('monitoring/grafana/
+  dashboards/inference_optimizer.json'))"` → parses without error.
+- `docker compose version` → `v2.31.0-desktop.2` (installed).
+- `docker version` → `error during connect: ...
+  dockerDesktopLinuxEngine ...` — **Docker Desktop's engine was not
+  running this session.** Live scrape verification against a running
+  Prometheus container was therefore **not performed**; this is stated
+  plainly in docs/monitoring.md along with the exact commands to run it
+  once the engine is up, rather than assumed or fabricated.
+
+**Bug found and fixed this session:** the first implementation named a
+`Histogram` `inference_optimizer_output_tokens` and a separate `Counter`
+`inference_optimizer_output_tokens_total`. `prometheus_client` strips a
+Counter's trailing `_total` to get its base family name for duplicate
+detection, which collided with the Histogram's own full name — every
+`create_app()` call raised `ValueError: Duplicated timeseries in
+CollectorRegistry: {'inference_optimizer_output_tokens', ...}`. Fixed by
+removing the redundant Counter entirely (see design decision above);
+caught immediately by `pytest tests/unit/test_api.py` failing on every
+test that called `create_app()`.
+
+**Unresolved / deferred:**
+- No live container-based scrape verification was performed this session
+  (Docker Desktop's engine wasn't running) — see docs/monitoring.md for
+  the exact commands to verify it once it is.
+- CPU/GPU gauges only update on a `/metrics` scrape, not continuously — a
+  spike between two scrapes is invisible to Prometheus.
+- Output token counts/throughput remain an approximate whitespace count,
+  not a real tokenizer count; wiring in the project's existing
+  `HFTokenizerCounter` is a possible future improvement, not built this
+  day (same tradeoff Day 18 made for the context-limit guard).
+- The Grafana dashboard's panels were not tuned against a real sustained
+  load run; they are a reasonable starting point, not a validated
+  baseline like Day 10/11/18's load-test-derived reports.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

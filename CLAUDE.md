@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 18)
+## Current architecture (Day 19)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -292,3 +292,34 @@ than the fixture's own service time), and `backend_restart_recovery` went
 from 100% failure during the simulated fault window to 100% success
 after a controlled restart, with a measured time-to-first-success. See
 docs/reliability.md.
+Day 19 replaces Day 4's hand-rolled Prometheus text exposition
+(`api/metrics.py`) with real `prometheus_client` Counters/Histograms/
+Gauges, one `CollectorRegistry` per `Metrics()`/`create_app()` instance
+(never the global default registry, since this project's own test suite
+calls `create_app()` many times per process). `/metrics` now emits real
+histogram buckets for request duration and TTFT, so percentiles come from
+`histogram_quantile()` over real data instead of Day 4's sum/count mean.
+Output tokens are an approximate (whitespace-based, `benchmark/
+token_counter.py`'s `WhitespaceApproxCounter`) histogram per endpoint;
+its built-in `_sum` series doubles as the cumulative-token counter for
+throughput (`rate(..._sum[5m])`) rather than a separate, duplicate Counter.
+Queue depth (from Day 18's `ConcurrencyLimiter.queued`) and in-flight count
+are Gauges updated in the request middleware; backend health is a Gauge
+updated on every `/health` call; CPU/GPU gauges reuse `profiler/sampler.py`
+'s `sample_resources()`, refreshed once per `/metrics` scrape (pull, not a
+background thread) -- any unreadable field (no GPU, a psutil error) is left
+unset, never a fabricated 0. Every label is drawn from a small closed set
+fixed in code (method/path/status/endpoint/outcome/a bounded `error_type`
+enum/backend_type) -- never a request ID or raw prompt, verified by a
+dedicated test. New `monitoring/` directory (`prometheus.yml`, Grafana
+provisioning + an `inference_optimizer.json` dashboard with real
+`histogram_quantile()` panels) and a root `docker-compose.yml` run
+Prometheus+Grafana scraping a host-run `serve` process via
+`host.docker.internal` (the service itself stays out of the container,
+given this project's already-fragile Windows/pinned-wheel/GGUF setup).
+12 new tests in `tests/unit/test_metrics.py`, all passing; full suite
+`pytest tests/unit -q` -> 384 passed, 3 pre-existing unrelated failures.
+**Docker Desktop's engine was not running this session**, so live
+container scrape verification against Prometheus was not performed --
+documented as not run, with exact commands to do it, rather than assumed.
+See docs/monitoring.md.

@@ -15,12 +15,14 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from inference_optimizer.api.concurrency import AdmissionRejected, ConcurrencyLimiter
 from inference_optimizer.api.config import ApiSettings, get_api_settings
 from inference_optimizer.api.memory_guard import MemoryGuard, MemoryPressureRejected
-from inference_optimizer.api.metrics import Metrics
+from inference_optimizer.api.metrics import METRICS_CONTENT_TYPE, Metrics
 from inference_optimizer.api.schemas import (
     ErrorResponse,
     GenerateRequest,
@@ -146,24 +148,27 @@ def create_app(
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         start = time.monotonic()
         metrics = _metrics()
-        await metrics.inc_in_flight()
+        metrics.inc_in_flight()
+        metrics.set_queue_depth(_limiter().queued)
         with structlog.contextvars.bound_contextvars(request_id=request_id):
             logger.info("request_started", method=request.method, path=request.url.path)
             try:
                 response = await call_next(request)
             except Exception:
                 duration = time.monotonic() - start
-                await metrics.observe_request(request.method, request.url.path, 500, duration)
-                await metrics.dec_in_flight()
+                metrics.observe_request(request.method, request.url.path, 500, duration)
+                metrics.dec_in_flight()
+                metrics.set_queue_depth(_limiter().queued)
                 logger.exception(
                     "request_failed", method=request.method, path=request.url.path
                 )
                 raise
             duration = time.monotonic() - start
-            await metrics.observe_request(
+            metrics.observe_request(
                 request.method, request.url.path, response.status_code, duration
             )
-            await metrics.dec_in_flight()
+            metrics.dec_in_flight()
+            metrics.set_queue_depth(_limiter().queued)
             response.headers["X-Request-ID"] = request_id
             logger.info(
                 "request_finished",
@@ -174,6 +179,8 @@ def create_app(
             )
             return response
 
+    _INFERENCE_ENDPOINTS = {"/generate": "generate", "/generate/stream": "generate_stream"}
+
     def _error_response(
         status_code: int, error: str, detail: str, request_id: str
     ) -> JSONResponse:
@@ -182,11 +189,24 @@ def create_app(
             content=ErrorResponse(error=error, detail=detail, request_id=request_id).model_dump(),
         )
 
+    def _record_inference_failure_if_applicable(request: Request, error_type: str) -> None:
+        endpoint = _INFERENCE_ENDPOINTS.get(request.url.path)
+        if endpoint is not None:
+            _metrics().record_inference_failure(endpoint, error_type)
+
+    @app.exception_handler(RequestValidationError)
+    async def _handle_validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> Response:
+        _record_inference_failure_if_applicable(request, "validation_error")
+        return await request_validation_exception_handler(request, exc)
+
     @app.exception_handler(AdmissionRejected)
     async def _handle_admission_rejected(
         request: Request, exc: AdmissionRejected
     ) -> JSONResponse:
         request_id = request.headers.get("X-Request-ID", "unknown")
+        _record_inference_failure_if_applicable(request, "too_many_requests")
         return _error_response(429, "too_many_requests", str(exc), request_id)
 
     @app.exception_handler(MemoryPressureRejected)
@@ -194,11 +214,13 @@ def create_app(
         request: Request, exc: MemoryPressureRejected
     ) -> JSONResponse:
         request_id = request.headers.get("X-Request-ID", "unknown")
+        _record_inference_failure_if_applicable(request, "insufficient_memory")
         return _error_response(503, "insufficient_memory", str(exc), request_id)
 
     @app.exception_handler(TimeoutError)
     async def _handle_timeout(request: Request, exc: TimeoutError) -> JSONResponse:
         request_id = request.headers.get("X-Request-ID", "unknown")
+        _record_inference_failure_if_applicable(request, "generation_timeout")
         return _error_response(
             504, "generation_timeout", "The backend did not respond in time.", request_id
         )
@@ -209,11 +231,13 @@ def create_app(
     ) -> JSONResponse:
         request_id = request.headers.get("X-Request-ID", "unknown")
         status_code = 503 if isinstance(exc, _SERVICE_UNAVAILABLE_ERRORS) else 500
+        _record_inference_failure_if_applicable(request, type(exc).__name__)
         return _error_response(status_code, type(exc).__name__, str(exc), request_id)
 
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         status = await _backend().health_check()
+        _metrics().set_backend_health(status.backend_type, status.healthy)
         return HealthResponse(**status.model_dump())
 
     @app.get("/models", response_model=list[ModelInfo])
@@ -246,6 +270,7 @@ def create_app(
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         violation = _context_limit_violation(body, _backend().model_info)
         if violation is not None:
+            _metrics().record_inference_failure("generate", "context_limit_exceeded")
             return _error_response(422, "context_limit_exceeded", violation, request_id)
         _memory_guard().check()
         timeout = body.timeout_seconds or resolved_settings.default_request_timeout_seconds
@@ -254,6 +279,7 @@ def create_app(
             result = await asyncio.wait_for(
                 _backend().generate(body.prompt, **_build_params(body)), timeout=timeout
             )
+        _metrics().record_inference_success("generate", result.text)
         return GenerateResponse(
             text=result.text,
             finish_reason=result.finish_reason,
@@ -270,6 +296,7 @@ def create_app(
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         violation = _context_limit_violation(body, _backend().model_info)
         if violation is not None:
+            _metrics().record_inference_failure("generate_stream", "context_limit_exceeded")
             return _error_response(422, "context_limit_exceeded", violation, request_id)
         _memory_guard().check()
         timeout = body.timeout_seconds or resolved_settings.default_request_timeout_seconds
@@ -281,6 +308,9 @@ def create_app(
         await admission.__aenter__()
 
         async def event_source() -> AsyncIterator[str]:
+            start = time.monotonic()
+            first_chunk_at: float | None = None
+            output_chunks: list[str] = []
             try:
                 deadline = time.monotonic() + timeout
                 stream = _backend().generate_stream(body.prompt, **_build_params(body))
@@ -294,10 +324,16 @@ def create_app(
                         )
                     except StopAsyncIteration:
                         break
+                    if first_chunk_at is None:
+                        first_chunk_at = time.monotonic()
+                        _metrics().observe_ttft("generate_stream", first_chunk_at - start)
+                    output_chunks.append(chunk)
                     yield f"data: {json.dumps({'text': chunk, 'request_id': request_id})}\n\n"
                 yield "data: [DONE]\n\n"
+                _metrics().record_inference_success("generate_stream", "".join(output_chunks))
             except (InferenceOptimizerError, TimeoutError) as exc:
                 logger.error("stream_failed", request_id=request_id, error=str(exc))
+                _metrics().record_inference_failure("generate_stream", type(exc).__name__)
                 yield f"data: {json.dumps({'error': str(exc), 'request_id': request_id})}\n\n"
             finally:
                 await admission.__aexit__(None, None, None)
@@ -306,8 +342,6 @@ def create_app(
 
     @app.get("/metrics")
     async def metrics_endpoint() -> Response:
-        return Response(
-            content=_metrics().render_prometheus(), media_type="text/plain; version=0.0.4"
-        )
+        return Response(content=_metrics().render(), media_type=METRICS_CONTENT_TYPE)
 
     return app

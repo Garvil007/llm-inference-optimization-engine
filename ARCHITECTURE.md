@@ -1053,6 +1053,44 @@ released immediately, not leaked. See docs/reliability.md for the full
 table, the real measured numbers, and the caveats on what the in-process
 suite does and does not prove about a real backend's behavior.
 
+## Day 19: production-style Prometheus monitoring
+
+`api/metrics.py` now wraps real `prometheus_client` Counters, Histograms,
+and Gauges behind the same `Metrics` class name/interface Day 4 used, with
+one `CollectorRegistry` per instance (never the global default registry --
+`create_app()` is called many times per process throughout this project's
+test suite, and the default registry raises on a duplicate name). `/metrics`
+exposes: `inference_optimizer_requests_total` (HTTP-level, method/path/
+status), `inference_optimizer_inference_requests_total`/`_failures_total`
+(inference-level, scoped to `/generate`+`/generate/stream`, labeled
+`endpoint`/`outcome`/a bounded `error_type`), real-bucketed Histograms for
+request duration and TTFT (so Grafana/PromQL get real
+`histogram_quantile()` percentiles instead of Day 4's sum/count mean), an
+`output_tokens` Histogram per endpoint (approximate, whitespace-based via
+`benchmark/token_counter.py`'s `WhitespaceApproxCounter` -- its built-in
+`_sum` series is the cumulative-token/throughput counter, so no separate
+Counter duplicates it), `requests_in_flight`/`queue_depth` Gauges (the
+latter sourced from Day 18's `ConcurrencyLimiter.queued`, updated in the
+request middleware), a `backend_healthy` Gauge updated on every `/health`
+call, and CPU/GPU Gauges that reuse `profiler/sampler.py`'s
+`sample_resources()` (Day 8's own psutil/pynvml code), refreshed once per
+`/metrics` scrape rather than on a background thread -- any field that
+sampler can't read is left unset, never written as a fabricated 0. Every
+label is drawn from a small closed set fixed in code; none is ever a
+request ID or raw prompt (`tests/unit/test_metrics.py` asserts this
+directly). New `monitoring/` directory (`prometheus.yml`; Grafana
+datasource + dashboard provisioning; `inference_optimizer.json`, a
+dashboard whose panels are PromQL expressions matching the service's real
+metric names) plus a root `docker-compose.yml` run Prometheus+Grafana,
+scraping a host-run `serve` process via `host.docker.internal` -- the
+service itself is not containerized, given this project's already-pinned,
+fragile Windows/CPU llama-cpp-python wheel and GGUF setup. 12 new tests in
+`tests/unit/test_metrics.py`; full suite `pytest tests/unit -q` -> 384
+passed, 3 pre-existing unrelated failures (`test_hardware_detector.py`).
+Docker Desktop's engine was not running this session, so a live scrape
+verification against a running Prometheus container was not performed --
+documented as such, with the exact commands to do it, in docs/monitoring.md.
+
 ## Not yet built
 
 A real run confirming the
