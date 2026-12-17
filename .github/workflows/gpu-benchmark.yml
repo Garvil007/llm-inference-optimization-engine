@@ -1,0 +1,55 @@
+# Day 20: optional real-GPU benchmark run. Manually triggered only
+# (workflow_dispatch -- never on push/PR, never scheduled) and targets a
+# self-hosted runner labeled "self-hosted"+"gpu" that this repo does not
+# currently have configured. If no such runner is registered, this
+# workflow simply never starts a job (GitHub queues it indefinitely rather
+# than falling back to a hosted runner) -- it costs nothing and runs
+# nothing on standard CI. See docs/regression.md's CI section for what
+# "when infrastructure is available" means here: a real llama.cpp/vLLM
+# backend reachable from the runner, with CUDA actually confirmed working
+# (CLAUDE.md's hard rule -- gpu extras are never installed on a host where
+# that isn't true).
+name: GPU Benchmark (self-hosted, manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_config:
+        description: "Path to the Day 6 baseline config YAML to run."
+        required: false
+        default: "configs/baseline.yaml"
+      reference_report:
+        description: "Path to a reference baseline_*_report.json to compare against (optional)."
+        required: false
+        default: ""
+
+jobs:
+  gpu-benchmark:
+    runs-on: [self-hosted, gpu]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install project (serving + benchmark extras, real backend)
+        run: pip install -e ".[serving,benchmark,report,profiling]"
+
+      - name: Confirm CUDA is actually working on this runner
+        run: python -m inference_optimizer hardware-info
+
+      - name: Run real baseline benchmark
+        run: python -m inference_optimizer baseline --config "${{ github.event.inputs.baseline_config }}"
+
+      - name: Regression check against reference report (if provided)
+        if: ${{ github.event.inputs.reference_report != '' }}
+        run: |
+          latest_report=$(ls -t results/baseline/baseline_*_report.json | head -n1)
+          python -m inference_optimizer regression-check \
+            --baseline-report "${{ github.event.inputs.reference_report }}" \
+            --candidate-report "$latest_report" \
+            --output-dir reports/regression
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu-benchmark-results
+          path: |
+            results/baseline/
+            reports/regression/

@@ -1089,6 +1089,61 @@ async def _run_reliability_test_command(config_path: Path, reports_dir: Path) ->
     typer.echo(f"Findings document: {findings_path}")
 
 
+@app.command("regression-check")
+def regression_check(
+    baseline_report: Path = typer.Option(  # noqa: B008
+        ..., help="Path to the reference baseline_*_report.json file."
+    ),
+    candidate_report: Path = typer.Option(  # noqa: B008
+        ..., help="Path to the candidate (new) baseline_*_report.json file."
+    ),
+    thresholds_config: Path = typer.Option(  # noqa: B008
+        Path("configs/regression.yaml"), help="Regression thresholds config YAML."
+    ),
+    output_dir: Path = typer.Option(  # noqa: B008
+        Path("reports/regression"), help="Where to write regression_report.md/.json."
+    ),
+) -> None:
+    """Day 20: compare a candidate baseline run against a reference baseline run
+    for compatibility and performance regressions. Exits nonzero (code 2) for a
+    confirmed regression, and nonzero (code 3) if the two runs are incompatible
+    to compare. See docs/regression.md.
+    """
+    from inference_optimizer.regression import load_regression_thresholds, run_regression_check
+
+    try:
+        thresholds = load_regression_thresholds(thresholds_config)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load regression thresholds config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    try:
+        report = run_regression_check(baseline_report, candidate_report, thresholds, output_dir)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Regression check failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    typer.echo(f"Status: {report.status}")
+    if report.status == "incompatible":
+        for mismatch in report.compatibility.mismatches:
+            typer.echo(f"incompatible [{mismatch.dimension}]: {mismatch.detail}")
+        typer.echo(f"Report: {output_dir / 'regression_report.md'}")
+        raise typer.Exit(code=3)
+
+    for comparison in report.comparisons:
+        typer.echo(
+            f"{comparison.metric}: baseline={comparison.baseline_value} "
+            f"candidate={comparison.candidate_value} "
+            f"change={comparison.percent_change}% "
+            f"confirmed={comparison.regression_confirmed} "
+            f"inconclusive={comparison.inconclusive}"
+        )
+    typer.echo(f"Report: {output_dir / 'regression_report.md'}")
+
+    if report.status == "regression_confirmed":
+        raise typer.Exit(code=2)
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

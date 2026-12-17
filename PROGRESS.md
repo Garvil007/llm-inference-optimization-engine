@@ -1777,3 +1777,112 @@ test that called `create_app()`.
   baseline like Day 10/11/18's load-test-derived reports.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 20: reproducible inference performance regression detection
+
+**Task** (verbatim): Build a reproducible inference performance regression
+detection system — immutable benchmark run identifiers; a reference
+baseline configuration; comparison of new runs against a compatible
+baseline; compatibility checks for model, hardware, workload, backend
+version, and sampling configuration; absolute and percentage changes for
+throughput, TTFT, TPOT, and p95 latency; configurable performance
+regression thresholds; variability-aware comparisons across repeated
+benchmark runs; a Markdown and JSON regression report; a command that
+returns a nonzero exit status for a confirmed regression; automated tests
+for threshold logic and incompatible comparisons. Configure GitHub Actions
+to run CPU-only unit tests and lightweight mock-server benchmark
+validation; do not run expensive real GPU benchmarks on standard CI
+runners; support manually triggered, self-hosted GPU benchmarking when
+infrastructure is available; document the difference between a
+statistically supported regression and ordinary benchmark noise.
+
+**Files touched:**
+- `src/inference_optimizer/regression/` (new): `models.py`,
+  `compatibility.py`, `config.py`, `comparator.py`, `render.py`,
+  `runner.py`, `__init__.py`.
+- `src/inference_optimizer/cli/main.py`: new `regression-check` command.
+- `configs/regression.yaml` (new): default thresholds.
+- `tests/unit/test_regression.py` (new): 12 tests.
+- `scripts/ci_regression_smoke.py` (new): mock-server CLI exit-code smoke
+  validation for CI.
+- `.github/workflows/ci.yml` (new): CPU-only CI (ruff, mypy, full mocked
+  test suite, smoke script).
+- `.github/workflows/gpu-benchmark.yml` (new): manual, self-hosted GPU
+  benchmark workflow.
+- `docs/regression.md` (new).
+- `CLAUDE.md`, `ARCHITECTURE.md`, `PROGRESS.md`: Day 20 sections.
+
+**Design decisions:**
+- **Immutable run ID**: reused Day 6's `RunMetadata.run_id` (a `uuid4`
+  minted once, never mutated) rather than inventing a second ID scheme —
+  it already satisfies "immutable benchmark run identifiers."
+- **Compatibility before comparison**: `check_compatibility` runs first;
+  an incompatible pair short-circuits to `status="incompatible"` with zero
+  metric comparisons computed, rather than computing (and potentially
+  misreading) a percent change between two non-comparable runs.
+- **p50 for throughput/TTFT/TPOT, p95 specifically for latency**, per
+  brief item 5 — matches `report/variability.py`'s existing p50 convention
+  for the first three and the brief's explicit callout for the fourth.
+- **Variability-aware confirmation reuses Day 7's `compute_variability`
+  unchanged** rather than building a second repeat-to-repeat spread
+  calculation. `regression_confirmed` requires both a threshold crossing
+  and the change to exceed a configurable multiple of the baseline's own
+  coefficient of variation; a crossing that fails the CV check is
+  `inconclusive`, never silently dropped or silently upgraded to
+  "confirmed." This is the mechanism documented in docs/regression.md as
+  distinguishing a statistically supported regression from ordinary
+  benchmark noise — explicitly described there as a pragmatic noise
+  filter, not a formal significance test (repeat counts here are too
+  small, typically 2-4, for a reliable p-value).
+- **CLI exit codes**: 0 (no regression), 1 (config/report load error), 2
+  (confirmed regression — the brief's required nonzero exit), 3
+  (incompatible runs). Three distinct nonzero codes so CI/scripts can tell
+  "fix your inputs" apart from "real regression" apart from "can't compare
+  these."
+- **CI design**: `ci.yml` installs only the `dev` extra (already
+  self-contained with fastapi/plotly/pyarrow/rouge-score duplicated in
+  from the optional extras, per the project's existing pattern) — no
+  `serving` extra, no real llama-cpp-python wheel, no GPU anywhere in this
+  workflow. `gpu-benchmark.yml` is `workflow_dispatch`-only with
+  `runs-on: [self-hosted, gpu]`; with no such runner registered in this
+  repo, a trigger queues and nothing executes — satisfying "do not run
+  expensive real GPU benchmarks on standard CI runners" structurally, not
+  via a conditional that could be misconfigured.
+
+**Test outcomes (measured, this session):**
+- `pytest tests/unit/test_regression.py -q` → `12 passed`.
+- `pytest tests/unit -q` → `396 passed, 3 failed` (the 3 are the same
+  pre-existing `test_hardware_detector.py::TestDetectGPU` failures tracked
+  since Day 16/18/19, unrelated to this day's scope).
+- `ruff check` → clean on all new/edited files after one `--fix` pass
+  (extracted two long lines in `comparator.py` and the test file into
+  helper functions/calls instead of suppressing the line-length rule).
+- `mypy src/inference_optimizer/regression`, `mypy src/inference_optimizer/cli`,
+  `mypy scripts/ci_regression_smoke.py` → all "Success: no issues found."
+- Manual CLI smoke test (`python -m inference_optimizer regression-check
+  ...` against hand-built synthetic `BaselineReport` JSON files): exit 2
+  for a confirmed 50%-throughput-drop candidate, exit 0 for a candidate
+  within threshold, exit 3 for an incompatible (different model revision)
+  candidate — all three verified directly this session, matching
+  `scripts/ci_regression_smoke.py`'s own automated assertions (which also
+  passed, exit 0).
+
+**Unresolved / deferred:**
+- No second real baseline run was executed on this machine with a
+  deliberately introduced slowdown to exercise the full pipeline against
+  genuine `baseline_*_report.json` files end-to-end — validation used
+  hand-built synthetic fixtures (identical schema) instead, both in
+  `tests/unit/test_regression.py` and the manual/CI smoke checks. Stated
+  plainly in docs/regression.md rather than assumed equivalent.
+- `backend_version` compatibility only checks `llama-cpp-python`'s
+  installed version; `vllm`'s version is not checked (no confirmed-working
+  CUDA host has ever produced a comparable `BaselineReport` on this
+  project — same gap since Day 3/9).
+- The CV-multiple noise filter is a heuristic, explicitly documented as
+  not a formal statistical test (no p-value/confidence interval) given
+  this project's small repeat counts.
+- `.github/workflows/gpu-benchmark.yml` has never actually been run (no
+  self-hosted GPU runner is registered for this repo) — its correctness
+  is reviewed by inspection, not a real execution, and is stated as such.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

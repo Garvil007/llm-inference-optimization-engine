@@ -1091,6 +1091,83 @@ Docker Desktop's engine was not running this session, so a live scrape
 verification against a running Prometheus container was not performed --
 documented as such, with the exact commands to do it, in docs/monitoring.md.
 
+## Day 20: reproducible performance regression detection
+
+`regression/` compares two already-completed Day 6 `BaselineReport` JSON
+files (a reference "baseline" and a new "candidate") for performance
+regressions. `RunMetadata.run_id` (a `uuid4` minted once at baseline-run
+time, never mutated) already serves as the immutable run identifier the
+brief asks for -- no new ID scheme was built.
+
+`compatibility.py::check_compatibility` checks five dimensions before any
+metric is compared: model (name/revision/quantization), hardware (OS/CPU
+arch/GPU presence+name), workload (the exact `workload_record_ids` set),
+backend version (`backend_type` + installed `llama-cpp-python` version),
+and sampling config (temperature/top_p/max_tokens). An incompatible pair
+produces `RegressionReport.status = "incompatible"` with zero metric
+comparisons -- comparing throughput between two different models would
+report a number with no real meaning.
+
+`comparator.py::compare_runs` then computes, for compatible pairs, four
+metrics per brief item 5: throughput/TTFT/TPOT (each run's p50 across
+repeats, matching `report/variability.py`'s existing convention) and
+latency **p95** specifically (not p50, per the brief). Each gets an
+absolute change, a percent change, and a verdict against a configurable
+threshold (`configs/regression.yaml` / `RegressionThresholds`).
+
+The variability-aware part: a threshold crossing (`exceeds_threshold`)
+alone never becomes `regression_confirmed`. Confirmation additionally
+requires the baseline to have `>= min_baseline_repeats_for_confirmation`
+repeats (default 2) and the percent change to exceed
+`noise_multiplier` (default 2.0x) times the baseline's own measured
+repeat-to-repeat coefficient of variation -- reusing Day 7's
+`report/variability.py::compute_variability` unchanged, rather than
+building a second variability calculation. A threshold-exceeding metric
+that can't clear this bar is `inconclusive`, not silently dropped or
+silently upgraded: it is a real, separate, surfaced verdict, since "the
+baseline only ran once" and "the candidate is genuinely slower" produce
+the same raw percent-change number and must not be conflated. See
+docs/regression.md's full writeup of why this is a pragmatic noise filter,
+not a formal significance test (the project's typical 2-4 repeats are too
+few for a reliable p-value).
+
+`render.py` writes both Markdown (a comparison table + an "Inconclusive
+metrics" section when applicable) and JSON (the full typed model,
+unmodified) reports. The `regression-check` CLI command exits 0 (no
+regression), 2 (`regression_confirmed` -- the brief's required nonzero
+exit), or 3 (`incompatible`).
+
+**Testing**: `tests/unit/test_regression.py` (12 tests) covers all five
+compatibility dimensions independently and the threshold/noise logic
+(small changes within threshold, a large stable drop that confirms, a
+threshold-exceeding change with only 1 baseline repeat staying
+inconclusive, throughput improvements never flagged, custom thresholds
+respected). `scripts/ci_regression_smoke.py` separately drives the real
+packaged `regression-check` CLI as a subprocess against hand-built
+synthetic `BaselineReport` JSON, asserting its exit codes -- exercising the
+actual entrypoint, not just the library functions. Full suite
+`pytest tests/unit -q` -> 396 passed, same 3 pre-existing unrelated
+`test_hardware_detector.py` failures.
+
+**CI**: `.github/workflows/ci.yml` runs on every push/PR to `main` on
+GitHub-hosted `ubuntu-latest`: ruff, mypy, the full mocked `tests/unit` +
+`tests/integration` suite, and the mock-server CLI smoke script above --
+no GPU, no real model, no real backend subprocess anywhere in this
+workflow. `.github/workflows/gpu-benchmark.yml` is `workflow_dispatch`-only
+(manual trigger, never push/PR/schedule) targeting `runs-on: [self-hosted,
+gpu]`; this repo has no such runner registered, so a trigger today simply
+queues with no job starting -- it costs nothing and runs nothing on
+standard infrastructure, satisfying "do not run expensive real GPU
+benchmarks on standard CI runners" by construction, not by a conditional
+that could be bypassed.
+
+**Not validated this session**: no second real baseline run (with a
+deliberately introduced slowdown) was executed on this machine to
+exercise the full CLI against genuine `baseline_*_report.json` files --
+validation used hand-built synthetic fixtures instead (same schema the
+CLI already reads/writes either way). See docs/regression.md's "Known
+limitations".
+
 ## Not yet built
 
 A real run confirming the

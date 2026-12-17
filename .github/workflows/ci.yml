@@ -1,0 +1,40 @@
+# Day 20: CPU-only CI. Runs on every push/PR to main, on GitHub-hosted
+# ubuntu-latest runners only -- no GPU, no real model weights, no real
+# llama.cpp/vLLM backend subprocess. Every test here uses a mocked backend
+# (FaultInjectingBackend / FakeBackend / httpx.ASGITransport, same pattern as
+# the project's own test suite -- see tests/unit/test_api.py and friends),
+# so this workflow never attempts the expensive real-GPU benchmarks: those
+# are a separate, manually-triggered, self-hosted workflow
+# (.github/workflows/gpu-benchmark.yml). See docs/regression.md's CI section.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project (dev extras only -- no GPU/serving extras)
+        run: pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check src tests
+
+      - name: Type check (mypy)
+        run: mypy src/inference_optimizer
+
+      - name: Unit + integration tests (all mocked backends, CPU-only)
+        run: pytest tests/unit tests/integration -q
+
+      - name: Mock-server benchmark/regression-check CLI smoke validation
+        run: python scripts/ci_regression_smoke.py

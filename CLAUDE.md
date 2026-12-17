@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 19)
+## Current architecture (Day 20)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -323,3 +323,29 @@ given this project's already-fragile Windows/pinned-wheel/GGUF setup).
 container scrape verification against Prometheus was not performed --
 documented as not run, with exact commands to do it, rather than assumed.
 See docs/monitoring.md.
+Day 20 adds reproducible benchmark regression detection (`regression/`,
+`python -m inference_optimizer regression-check --baseline-report <path>
+--candidate-report <path>`). Reuses Day 6's `RunMetadata.run_id` (a uuid4
+minted once, never mutated) as the immutable run identifier -- no new ID
+scheme needed. Refuses to compare two incompatible `BaselineReport`s
+(model/hardware/workload/backend-version/sampling-config mismatch, CLI
+exit 3) before computing anything. For compatible pairs, compares
+throughput/TTFT/TPOT (p50) and latency (**p95** specifically, per the
+brief) with absolute + percent change against configurable thresholds
+(`configs/regression.yaml`). A threshold crossing alone is never enough to
+call it a regression: `regression_confirmed` additionally requires the
+baseline to have >= 2 repeats and the percent change to exceed a
+configurable multiple of the baseline's own repeat-to-repeat coefficient
+of variation (reusing Day 7's `report/variability.py` unchanged) --
+otherwise it's reported as `inconclusive`, distinguishing a statistically
+supported regression from ordinary benchmark noise (see docs/regression.md).
+Writes Markdown + JSON reports; CLI exits 2 for a confirmed regression, 3
+for incompatible runs. 12 new tests in `tests/unit/test_regression.py`
+(threshold logic + incompatible-comparison cases), all passing; full suite
+`pytest tests/unit -q` -> 396 passed, same 3 pre-existing unrelated
+failures. New `.github/workflows/ci.yml` (CPU-only: ruff, mypy, full mocked
+test suite, plus `scripts/ci_regression_smoke.py`'s mock-server CLI exit-code
+smoke check) and `.github/workflows/gpu-benchmark.yml`
+(`workflow_dispatch`-only, `runs-on: [self-hosted, gpu]` -- never runs on
+standard CI, queues harmlessly with no such runner registered). See
+docs/regression.md.

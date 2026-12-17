@@ -1,0 +1,21 @@
+# Day 20 regression-detection thresholds. Fields match RegressionThresholds
+# (src/inference_optimizer/regression/config.py); see docs/regression.md.
+
+# A candidate at least this many percent below baseline throughput exceeds
+# the threshold (higher throughput is always the improvement direction).
+throughput_decrease_pct: 10.0
+
+# A candidate at least this many percent above baseline exceeds the
+# threshold (lower is always the improvement direction for these three).
+ttft_increase_pct: 15.0
+tpot_increase_pct: 15.0
+latency_p95_increase_pct: 15.0
+
+# A threshold-exceeding change is only "confirmed" (not just "inconclusive")
+# if it also exceeds this many multiples of the baseline's own measured
+# repeat-to-repeat coefficient of variation.
+noise_multiplier: 2.0
+
+# Below this many baseline repeats there's no repeat-to-repeat spread to
+# judge noise against, so nothing can be "confirmed" -- only "inconclusive".
+min_baseline_repeats_for_confirmation: 2
