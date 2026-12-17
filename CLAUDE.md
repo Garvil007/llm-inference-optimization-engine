@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 20)
+## Current architecture (Day 21)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -349,3 +349,24 @@ smoke check) and `.github/workflows/gpu-benchmark.yml`
 (`workflow_dispatch`-only, `runs-on: [self-hosted, gpu]` -- never runs on
 standard CI, queues harmlessly with no such runner registered). See
 docs/regression.md.
+Day 21 runs the Week 3 validation campaign on this hardware: no new
+source module, reuses Day 14's optimizer grid (the only module that can
+vary `BackendConfig` batching at all), Day 15's simulator, Day 16/17's
+eval results, and Day 18's reliability suite unchanged. Reference = Day
+6's `configs/baseline.yaml`; "best eligible optimized" = Day 14/17's real
+recommendation, which Day 11's own docs already establish is llama.cpp's
+compiled default -- confirmed this session with a direct byte-identity
+check (3 fixed prompts, `temperature=0.0`, identical output both configs).
+A real concurrency sweep (1/4/8/16/32, `configs/week3/validation.yaml`,
+zero failures throughout) found no throughput difference between
+reference and optimized exceeding measured repeat-to-repeat noise at any
+level, per Day 20's own CV-based logic. Day 15's mixed-workload+burst
+comparison found a 45.45% failure rate on both configs, root-caused to
+`long_context_qa` prompts exceeding the deployed model's 2048-token
+context limit (Day 18's guard) -- config-independent, a workload/model
+mismatch, not a capacity failure. **Central finding, stated plainly: this
+campaign found no statistically supported performance improvement from
+the optimizer's recommendation over the plain reference.** Full suite
+`pytest tests/unit tests/integration -q` -> 419 passed, same 3
+pre-existing unrelated failures, 2 skipped. See `WEEK3_REPORT.md` for the
+comparison table, readiness review, and reproduction commands.

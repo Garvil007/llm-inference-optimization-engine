@@ -1886,3 +1886,109 @@ statistically supported regression and ordinary benchmark noise.
   is reviewed by inspection, not a real execution, and is stated as such.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 21: Week 3 validation campaign
+
+**Task:** Execute the Week 3 validation campaign and produce a technical
+report. Select reference and best eligible optimized configurations;
+verify compatible comparison conditions; repeat benchmark workloads at
+concurrency 1/4/8/16/32; execute mixed-workload and burst-load scenarios;
+execute model-quality evaluations; record CPU/GPU utilization and memory;
+calculate improvements and quality deltas using real data; analyze
+p95/p99 latency behavior and errors under saturation; run unit,
+integration, and relevant stress tests; generate WEEK3_REPORT.md with
+evidence, limitations, reproducibility instructions, and unresolved
+engineering risks, including a baseline-vs-optimized comparison table,
+reporting only improvements actually demonstrated, and a readiness review
+for the final dashboard and public release.
+
+**Files touched:** `configs/week3/validation.yaml` (new), `WEEK3_REPORT.md`
+(new), `reports/week3/validation_report.json`, `reports/week3/simulator_report.json`,
+`reports/week3/reliability_findings_week3.md`, `reports/week3/validation_chart.png`
+(new result artifacts, preserved copies -- see below), `ARCHITECTURE.md`,
+`PROGRESS.md`. No `src/` changes this day -- Day 21 is a measurement
+campaign, not a feature, reusing Day 14's optimizer, Day 15's simulator,
+Day 16/17's eval results, and Day 18's reliability suite entirely
+unchanged.
+
+**Design decisions:**
+- Reference = Day 6's `configs/baseline.yaml` (no batching override).
+  "Best eligible optimized" = Day 14/17's real recommendation
+  (`llama_cpp_batching: n_batch=512/n_ubatch=512` explicit). Chose these
+  because Day 14/17 already ran the real optimizer search and quality
+  gate on this hardware -- Day 21 validates that output, it doesn't
+  re-select a configuration from scratch.
+- Verified before measuring, not after: per `docs/batching.md` (Day 11),
+  512/512 is llama.cpp's own compiled default, so this pair differs
+  structurally only in whether the default is pinned explicitly. A new
+  direct check (two backends started, 3 fixed `temperature=0.0` prompts)
+  confirmed byte-identical output between them -- this fact shaped every
+  later interpretation (why quality wasn't re-evaluated per batching arm,
+  why the concurrency-sweep numbers were run through Day 20's noise logic
+  before calling anything an improvement).
+- Concurrency sweep run through Day 14's optimizer grid runner, not a new
+  script and not `serve`+`load-test` -- `BaselineConfig`/`ApiSettings`/
+  `EvalConfig` all take only a `ModelConfig` path, with no way to vary
+  `BackendConfig` batching; the optimizer module is the only place in this
+  codebase that constructs `BackendConfig` directly. Reusing it avoided
+  writing new orchestration code for something already built and tested
+  (Day 14/17).
+- Applied Day 20's noise-vs-threshold reasoning to the concurrency sweep's
+  raw numbers by hand (per-repeat coefficient of variation vs. the
+  apparent percent change) rather than reporting the raw throughput table
+  at face value, since several of the apparent "optimized wins" were
+  within 1-2x the measured repeat-to-repeat noise.
+- Reused Day 15's simulator config as-is (it already compared this exact
+  reference/optimized pair under mixed-category + burst traffic) rather
+  than writing a new mixed-workload harness.
+- Reused Day 16/17's existing eval reports for quality rather than
+  re-running the eval harness, justified by the byte-identity check above,
+  not assumed.
+
+**Test outcomes (measured, this session):**
+- `python -m inference_optimizer optimize --config configs/week3/validation.yaml`
+  -> 10/10 candidates completed, 0 rejections, 0% failure rate at every
+  concurrency level including 32.
+- `python -m inference_optimizer simulate --config configs/simulator.yaml`
+  -> both baseline and optimized: offered 2.20 req/s, successful 1.20
+  req/s, failure_rate 45.45% (15/40), all 30 failures HTTP 422 on
+  `long_context_qa` category (context_limit exceeded), identical on both
+  configs.
+- `python -m inference_optimizer reliability-test --config configs/reliability.yaml`
+  -> reproduced Day 18's documented behavior exactly across all 12
+  scenarios; overall rejection rate 23.8%; zero hangs, zero unhandled
+  crashes.
+- `pytest tests/unit tests/integration -q` -> 419 passed, 3 failed
+  (same pre-existing `test_hardware_detector.py::TestDetectGPU` failures
+  tracked since Day 16), 2 skipped (`real_backend`, opt-in, unset).
+- Direct output-identity check (new, one-off script, not in `tests/`):
+  3/3 prompts byte-identical between reference and optimized backend
+  configs at `temperature=0.0`.
+
+**Unresolved/deferred:**
+- No statistically confirmed performance improvement was found from Day
+  14's optimizer recommendation over the plain reference configuration
+  under this campaign's heavier/repeated load -- stated as the campaign's
+  central finding in `WEEK3_REPORT.md`, not glossed over.
+- `long_context_qa` prompts are unconditionally rejected by the deployed
+  model's `context_limit: 2048` under Day 15's mixed-workload trace --
+  config-independent, needs a fix (raise context limit or filter the
+  category) before any public "handles mixed workloads" claim.
+- Day 20's `regression-check` cannot be run directly on this campaign's
+  reference/optimized pair -- `BaselineConfig` has no batching field, so
+  there is no single CLI path producing two comparable `BaselineReport`s
+  across a batching-only change. Not built this session (outside Day 21's
+  stated scope).
+- First attempt at the concurrency sweep overwrote Day 14's committed
+  `reports/optimizer/optimizer_report.json` (the `optimize` CLI's
+  `--output` default) before being caught and restored via `git checkout`
+  with the Week 3 content preserved separately under `reports/week3/`;
+  same overwrite happened once more for `reports/simulator/simulator_report.json`
+  and `reports/reliability/findings.md`, both recovered the same way. No
+  data was lost, but the CLI's default output path is a sharp edge worth
+  revisiting in a future day.
+- The Starlette `StreamingResponse` header-withholding measurement gap
+  (documented since Day 11) remains unfixed and still affects this
+  session's latency/TTFT numbers under concurrent streaming load.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

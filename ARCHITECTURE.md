@@ -1168,6 +1168,51 @@ validation used hand-built synthetic fixtures instead (same schema the
 CLI already reads/writes either way). See docs/regression.md's "Known
 limitations".
 
+## Day 21: Week 3 validation campaign
+
+No new source module -- Day 21 is a measurement campaign, not a feature,
+reusing Day 14's optimizer grid, Day 15's simulator, Day 16/17's eval
+results, and Day 18's reliability suite unchanged. Reference = Day 6's
+`configs/baseline.yaml` (no batching override). "Best eligible optimized" =
+Day 14/17's real recommendation (`llama_cpp_batching: {n_batch:512,
+n_ubatch:512}` explicit) -- which Day 11's own docs already establish is
+llama.cpp's compiled default, so this pair differs structurally only in
+whether that default is pinned explicitly. A new direct check this session
+(two backends started, 3 fixed prompts, `temperature=0.0`) confirmed
+byte-identical output between the two, before anything downstream assumed
+it.
+
+Concurrency sweep (new `configs/week3/validation.yaml`, run through Day
+14's optimizer runner -- the only module that can vary `BackendConfig`
+batching at all, since `baseline`/`evaluate`/`serve` all take only a
+`ModelConfig` path) covered 1/4/8/16/32 concurrency, 3 repeats each, zero
+failures throughout. Applying Day 20's own noise-aware comparison logic
+(not eyeballing the raw numbers) to the per-repeat coefficient of variation
+found no throughput difference between reference and optimized that
+exceeds measurement noise at any concurrency level -- consistent with the
+byte-identity finding above. Day 15's simulator (already configured to
+compare this exact pair under mixed-category + burst traffic) found a
+45.45% failure rate on both configs, root-caused to one cause: every
+`long_context_qa` prompt in the trace exceeds the deployed model's
+`context_limit: 2048` and is rejected by Day 18's pre-admission guard
+before generation -- a workload/model-config mismatch, not a capacity
+failure and not config-dependent. Day 18's reliability suite was re-run in
+full and reproduced its original documented behavior exactly (zero hangs,
+every fault scenario fails as designed).
+
+**The central finding, stated plainly per the project's hard rule against
+fabricating improvements: this campaign found no statistically supported
+performance improvement from Day 14's optimizer recommendation over the
+plain reference configuration.** The recommendation is not wrong to have
+made (it was the best *observed* candidate in a search dominated by noise,
+exactly as Day 14 always framed it), but validating it under heavier,
+repeated, and burst load did not turn that observation into a confirmed
+result. First attempt at the concurrency sweep accidentally overwrote Day
+14's committed `reports/optimizer/optimizer_report.json` (CLI default path
+when `--output` is omitted) -- recovered via `git checkout`, disclosed, not
+hidden. See `WEEK3_REPORT.md` for full tables, the readiness review (5
+named risks, none of them silent), and reproduction commands.
+
 ## Not yet built
 
 A real run confirming the

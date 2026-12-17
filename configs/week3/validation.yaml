@@ -1,0 +1,68 @@
+# Day 21 Week 3 validation campaign. Reuses Day 14's optimizer grid runner
+# unchanged -- it is the only module in this codebase that can vary
+# BackendConfig (batching) directly, since baseline/evaluate/serve all take
+# only a ModelConfig path (see docs/optimizer.md, docs/batching.md).
+#
+# Fixed quantization (q4_k_m -- the actually-deployed choice). Two batching
+# arms: "reference" (no llama_cpp_batching override -- llama.cpp.server's own
+# compiled default) and "optimized" (Day 14's recommended candidate,
+# n_batch=512/n_ubatch=512 explicit). Per docs/batching.md those two numbers
+# ARE llama.cpp's compiled default, so this comparison is expected to show no
+# real difference -- that expectation is stated up front, not discovered
+# after the fact, and WEEK3_REPORT.md reports whatever the real run shows.
+#
+# concurrency_levels matches the Day 21 brief exactly: 1, 4, 8, 16, 32.
+# repeats raised from Day 14's 2 to 3 for slightly better variability
+# estimates under Day 20's noise-aware comparison framing.
+#
+# No quality section: with only one quantization choice in this grid, a
+# quality gate would compare q4_k_m against itself (degenerate). Quality is
+# covered separately by reusing Day 16/17's existing eval_v1 reports for
+# q4_k_m -- batching cannot change greedy-decoded output on identical
+# weights (verified directly this session, see WEEK3_REPORT.md), so
+# re-running the eval harness per batching arm would just re-confirm that.
+
+workload_path: data/workloads/prompts_v1.jsonl
+sample_seed: 0
+tokenizer_repo: null
+
+saturation_warmup_seconds: 1.0
+saturation_steady_seconds: 3.0
+saturation_cooldown_seconds: 1.0
+request_timeout_seconds: 30.0
+
+repeats: 3
+max_combinations: 16
+profiling_interval_seconds: 0.5
+output_dir: results/week3/validation
+
+quantization_choices:
+  - id: q4_k_m
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+    precision_label: Q4_K_M
+
+batching_choices:
+  - id: reference
+    llama_cpp_batching: null
+  - id: optimized
+    llama_cpp_batching:
+      n_batch: 512
+      n_ubatch: 512
+
+cache_choices:
+  - id: cache_off
+    llama_cpp_cache: null
+
+context_choices:
+  - id: ctx_128
+    input_length_target: 128
+    output_target_tokens: 16
+
+concurrency_levels: [1, 4, 8, 16, 32]
+
+constraints:
+  max_p95_latency_ms: 8000.0
+  max_peak_process_rss_mb: null
+  max_peak_gpu_memory_mb: null
+  max_failure_rate: 0.1
