@@ -26,6 +26,8 @@ app = typer.Typer(
     help="LLM Inference Optimization Engine CLI.",
     add_completion=False,
 )
+experiment_app = typer.Typer(help="Day 25: end-to-end automated benchmark experiment suite.")
+app.add_typer(experiment_app, name="experiment")
 logger = get_logger(__name__)
 
 
@@ -1167,6 +1169,88 @@ def dashboard(
         raise typer.Exit(code=1) from exc
     except subprocess.CalledProcessError as exc:
         raise typer.Exit(code=exc.returncode) from exc
+
+
+@experiment_app.command("run")
+def experiment_run(
+    config: Path = typer.Option(  # noqa: B008 - typer's standard idiom
+        Path("configs/full_experiment.yaml"), help="Experiment suite config YAML."
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Show readiness checks and the per-choice stage plan without starting any backend.",
+    ),
+    resume: bool = typer.Option(
+        False,
+        "--resume",
+        help=(
+            "Reload a prior run's state.json (matched by the config's run_id) and skip any "
+            "quantization choice already completed, instead of starting a fresh run."
+        ),
+    ),
+) -> None:
+    """Day 25: run the end-to-end automated benchmark experiment suite --
+    readiness + config validation, per-quantization-choice baseline
+    (warmup + workload + Day 8 profiling), an optional closed-loop
+    concurrency sweep, optional Day 16 quality evaluation, then a
+    recommendation and Markdown+JSON report. Every per-choice failure is
+    caught and recorded without aborting the rest of the run; see
+    docs/experiment_suite.md."""
+    from inference_optimizer.experiment_suite.config import load_suite_config
+
+    try:
+        suite_config = load_suite_config(config)
+    except InferenceOptimizerError as exc:
+        typer.echo(f"Failed to load experiment suite config: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if dry_run:
+        from inference_optimizer.experiment_suite.dry_run import build_dry_run_plan
+
+        plan = build_dry_run_plan(suite_config)
+        typer.echo("DRY RUN: no backend started, no benchmark executed.")
+        typer.echo(f"Readiness: {'OK' if plan.readiness.ok else 'FAILED'}")
+        for issue in plan.readiness.issues:
+            typer.echo(f"  [{issue.severity}] {issue.scope}: {issue.detail}")
+        for choice_plan in plan.choice_plans:
+            typer.echo(f"{choice_plan.choice_id}:")
+            for stage in choice_plan.stages:
+                typer.echo(f"  - {stage}")
+        if plan.run_quality_eval and plan.eval_reference_choice_id is not None:
+            typer.echo(f"Regression comparison reference: {plan.eval_reference_choice_id}")
+        if not plan.readiness.ok:
+            raise typer.Exit(code=1)
+        return
+
+    asyncio.run(_run_experiment_suite_command(suite_config, config, resume))
+
+
+async def _run_experiment_suite_command(
+    suite_config: object, config_path: Path, resume: bool
+) -> None:
+    from inference_optimizer.experiment_suite.runner import run_suite
+
+    state = await run_suite(suite_config, config_path, resume=resume)  # type: ignore[arg-type]
+
+    typer.echo(f"Run: {state.run_id}")
+    if not state.readiness_ok:
+        typer.echo("Readiness FAILED:", err=True)
+        for issue in state.readiness_issues:
+            typer.echo(f"  {issue}", err=True)
+        raise typer.Exit(code=1)
+
+    for result in state.choice_results:
+        detail = f" ({result.error})" if result.error else ""
+        typer.echo(f"{result.choice_id}: {result.status}{detail}")
+
+    if state.recommendation is not None:
+        typer.echo(f"Recommended: {state.recommendation.get('choice_id')}")
+        typer.echo(f"  {state.recommendation.get('rationale')}")
+    else:
+        typer.echo("No recommendation -- see suite report for details.")
+
+    typer.echo(f"Report: {state.report_path}")
 
 
 @app.command("experiment-api")

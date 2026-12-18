@@ -1471,6 +1471,105 @@ stale PID after restart, since persistent status doesn't re-verify a PID
 across a container restart -- a pre-existing Day 23 limitation, not
 addressed by containerizing it.
 
+## Day 25: end-to-end automated benchmark experiment suite
+
+New `experiment_suite/` package, driven by a new nested Typer sub-app
+(`python -m inference_optimizer experiment run --config <path>
+[--dry-run] [--resume]`). Orchestrates existing, already-tested day
+modules per `quantization_choices` entry -- it is deliberately an
+orchestration layer, not a new measurement engine:
+
+- `config.py`: `ExperimentSuiteConfig`/`QuantizationChoice`, same
+  `load_*_config` pattern every other day's config module already uses.
+  Rejects duplicate choice ids and an `eval_reference_choice_id` that
+  doesn't name a configured choice before anything runs.
+- `readiness.py`: real `detect_hardware()` plus a real attempt to load
+  every referenced model config/workload/eval-dataset path and (for
+  llama.cpp) confirm the GGUF checkpoint actually exists on disk --
+  never a plausibility check on a path string. A blocking issue stops the
+  whole run before any backend starts; `vllm` choices get a warning
+  (this project's vLLM path has never run successfully here, CLAUDE.md
+  Day 3/9).
+- `state.py`: `SuiteState`/`ChoiceResult`/`SuiteStateStore`, one JSON
+  file per run (`<output_dir>/<run_id>/state.json`), atomic
+  write-then-rename -- same pattern as Day 23's `experiment_api/store.py`.
+  Backs `--resume`.
+- `sweep.py` (new logic, but entirely reused structure): a closed-loop
+  concurrency sweep for one quantization choice, built from Day 14's own
+  backend-start -> in-process `create_app` -> `httpx.ASGITransport` ->
+  Day 10 `run_closed_loop` pattern (`optimizer/runner.py::_run_group`)
+  copied verbatim rather than re-derived. Starts and stops its own
+  backend in its own `try`/`finally`.
+- `runner.py`: the orchestrator. Per choice: Day 6's `run_baseline`
+  (warmup + workload + Day 8 profiling, raw+aggregate persistence) ->
+  this package's `run_concurrency_sweep` (optional) -> Day 16's
+  `run_evaluation` (optional) -> Day 16's `compare_runs` regression
+  comparison against a configured reference choice (optional). Each
+  choice runs inside its own `try`/`except`: a real exception marks only
+  that choice `"failed"` with the real error message, and the suite
+  continues with the next choice -- the brief's "failure recovery"
+  requirement, verified by a unit test
+  (`test_one_choice_failure_does_not_abort_the_suite`), not just
+  asserted in a docstring. `--resume` reloads a prior `SuiteState` and
+  skips any choice already `"completed"` (a `"failed"` one is retried).
+  `backend_factory`/`token_counter` are threaded through every stage
+  call (new params added to `run_concurrency_sweep` specifically this
+  day, for the same testability reason every earlier day's
+  `backend_factory` convention exists) so the suite's own orchestration
+  can be unit-tested against a fake backend with no real
+  subprocess/model/network call.
+- `report.py`: ranks completed choices by mean successful throughput
+  from the concurrency sweep, falling back to the baseline's own
+  throughput when the sweep is disabled or unavailable
+  (`metrics_source` field records which was actually used -- a real
+  integration gap this session found and fixed, see below), among
+  choices satisfying `max_p95_latency_ms`/`max_failure_rate`. "Best
+  observed ... within this tested search space," never a claim of
+  global optimality, same framing Day 14's optimizer already
+  established. Writes `suite_report.json` and `suite_report.md`.
+- `dry_run.py`: real readiness check plus the per-choice stage plan, no
+  backend started -- `--dry-run` exits non-zero if readiness fails, so a
+  config can be validated before spending any real compute.
+
+**Clean shutdown (brief item 11)** is satisfied by construction, not a
+new mechanism: `run_baseline`, `run_concurrency_sweep`, and
+`run_evaluation` each already start and stop their own backend in their
+own `try`/`finally`; this orchestrator launches no process of its own
+outside those calls, so nothing is left running once a choice's stages
+return, success or failure.
+
+**A real smoke-test run** (`configs/full_experiment_smoke.yaml`: one
+quantization choice, 2 workload samples, 1 warmup/repeat, a 2-level
+concurrency sweep, no quality eval) completed in a few seconds against
+the real GGUF checkpoint on this machine, readiness OK, baseline
+completed, sweep completed, recommended its only choice. A `--resume`
+rerun against the same fixed `run_id` completed in ~2.5 seconds and
+confirmed via log output that the already-completed choice's
+`backend_factory` was never called again (no re-measurement).
+`configs/full_experiment.yaml` (the "full" campaign: both real
+quantization choices, a 6-level sweep, quality eval with a regression
+comparison) was validated via `--dry-run` only -- not run for real this
+session, per the brief's explicit "Do not perform the full expensive
+benchmark suite automatically unless resources permit."
+
+**Integration problem found and fixed before any real run completed**: a
+unit test exercising the recommendation stage with
+`run_concurrency_sweep=False` found that every completed choice stayed
+unranked (no recommendation at all) because the original
+`build_suite_report` only ever read concurrency-sweep throughput. Fixed
+by adding a baseline-throughput fallback (`_baseline_metrics` in
+`report.py`) and recording which source was actually used, rather than
+leaving a real gap for a user who disables the sweep to discover later.
+
+10 new tests in `tests/unit/test_experiment_suite.py` (config
+validation, readiness, dry-run plan, happy path, resume-skip, one-choice
+failure not aborting the suite), all against a fake `InferenceBackend`
+with injected `backend_factory`/`token_counter` -- no real
+subprocess/model/network call. Full suite `pytest tests/unit
+tests/integration -q` -> 470 passed, same 3 pre-existing unrelated
+`test_hardware_detector.py` failures, 2 skipped. See
+docs/experiment_suite.md.
+
 ## Not yet built
 
 A real run confirming the

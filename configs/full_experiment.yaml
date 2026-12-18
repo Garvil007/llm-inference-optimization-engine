@@ -1,0 +1,48 @@
+# Day 25: the "full" experiment suite config -- both real quantization
+# choices on this machine (Day 9's q4_k_m / q8_0 GGUF pair), a wider
+# concurrency sweep, and a quality-eval regression comparison
+# (q8_0 as reference, same convention Day 16/17 already used).
+#
+# This is NOT run automatically by this day's work -- per the brief,
+# "Do not perform the full expensive benchmark suite automatically unless
+# resources permit." Only configs/full_experiment_smoke.yaml was actually
+# executed this session; this file is provided, validated (passes
+# `--dry-run`), and documented, but its real cost (2 backend starts x
+# baseline repeats x a 6-level concurrency sweep x a 20-example quality
+# eval, on this CPU-only 4GB-VRAM laptop) was deliberately not spent
+# without the user's own go-ahead. See docs/experiment_suite.md.
+
+quantization_choices:
+  - id: q4_k_m
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+  - id: q8_0
+    model_config_path: configs/models/qwen2.5-0.5b-instruct-q8_0.yaml
+    backend_type: llama-cpp
+
+workload_path: data/workloads/prompts_v1.jsonl
+sample_count: 6
+sample_seed: 0
+warmup_count: 2
+baseline_repeats: 3
+max_tokens_override: null
+
+run_concurrency_sweep: true
+concurrency_levels: [1, 2, 4, 8, 16, 32]
+sweep_warmup_seconds: 2.0
+sweep_steady_seconds: 5.0
+sweep_cooldown_seconds: 2.0
+sweep_request_timeout_seconds: 30.0
+sweep_prompt: "Name one primary color."
+sweep_max_tokens: 64
+
+run_quality_eval: true
+eval_dataset_path: data/eval/eval_v1.jsonl
+eval_reference_choice_id: q8_0
+eval_max_tokens: 256
+eval_coding_timeout_seconds: 5.0
+
+max_p95_latency_ms: null
+max_failure_rate: 0.1
+
+output_dir: results/experiment_suite

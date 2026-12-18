@@ -1,0 +1,31 @@
+# Day 25 smoke-test config: deliberately tiny so
+# `python -m inference_optimizer experiment run --config
+# configs/full_experiment_smoke.yaml` completes with limited compute --
+# one quantization choice, 2 workload samples, 1 warmup, 1 repeat, a
+# 2-level concurrency sweep with short windows, no quality eval. See
+# docs/experiment_suite.md.
+
+quantization_choices:
+  - id: q4_k_m_smoke
+    model_config_path: configs/models/qwen2.5-0.5b-instruct.yaml
+    backend_type: llama-cpp
+
+workload_path: data/workloads/prompts_v1.jsonl
+sample_count: 2
+sample_seed: 0
+warmup_count: 1
+baseline_repeats: 1
+max_tokens_override: 16
+
+run_concurrency_sweep: true
+concurrency_levels: [1, 2]
+sweep_warmup_seconds: 1.0
+sweep_steady_seconds: 2.0
+sweep_cooldown_seconds: 1.0
+sweep_request_timeout_seconds: 30.0
+sweep_prompt: "Name one primary color."
+sweep_max_tokens: 16
+
+run_quality_eval: false
+
+output_dir: results/experiment_suite

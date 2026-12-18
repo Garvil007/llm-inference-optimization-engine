@@ -2317,3 +2317,134 @@ Provide complete setup and troubleshooting documentation.
   a pre-existing Day 23 limitation, not addressed by containerizing it.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 25: end-to-end automated benchmark experiment suite
+
+**Task (verbatim):**
+```
+DAY 25: Create an end-to-end automated benchmark experiment suite.
+
+Implement a command resembling:
+
+python -m inference_optimizer experiment run --config configs/full_experiment.yaml
+
+The suite should:
+1. Validate system readiness and experiment configuration.
+2. Select supported models and quantization formats.
+3. Apply the requested inference-server configuration.
+4. Start or connect to the appropriate model server.
+5. Execute warmups.
+6. Run controlled workload and concurrency experiments.
+7. Record profiling data.
+8. Run model quality evaluation.
+9. Persist all raw and aggregate results.
+10. Generate optimization recommendations and reports.
+11. Cleanly stop processes it launched.
+12. Support failure recovery and partial experiment resumption.
+
+Add configuration validation, execution logs, and a dry-run mode.
+
+Create a small smoke-test configuration that completes with limited compute.
+
+Run the smoke test, examine errors, and fix detected integration problems.
+
+Do not perform the full expensive benchmark suite automatically unless resources permit.
+```
+
+**Files touched:**
+- New `src/inference_optimizer/experiment_suite/` package: `config.py`,
+  `readiness.py`, `state.py`, `sweep.py`, `runner.py`, `report.py`,
+  `dry_run.py`, `__init__.py`.
+- `src/inference_optimizer/cli/main.py`: new `experiment` Typer sub-app
+  with an `experiment run` command (`--config`/`--dry-run`/`--resume`).
+- New `configs/full_experiment_smoke.yaml` (actually run) and
+  `configs/full_experiment.yaml` (validated via `--dry-run` only).
+- New `tests/unit/test_experiment_suite.py` (10 tests).
+- New `docs/experiment_suite.md`.
+- `CLAUDE.md`/`ARCHITECTURE.md`: Day 25 sections added.
+
+**Design decisions:**
+- No new measurement logic anywhere in this package -- every number comes
+  from an already-built, already-tested day's own function
+  (`baseline.run_baseline`, a Day-14-pattern closed-loop sweep built on
+  `loadtest.run_closed_loop`, `evaluation.run_evaluation`,
+  `evaluation.compare_runs`). This day's own code is orchestration,
+  validation, persistence, and reporting around those calls.
+- Per-choice isolation: each quantization choice's stages run inside one
+  `try`/`except` in `runner.py::_run_choice`. A real exception marks only
+  that choice `"failed"` with the real message and the suite continues --
+  verified by a unit test, not just claimed.
+- `backend_factory`/`token_counter` were threaded through
+  `run_concurrency_sweep`/`_run_choice`/`run_suite` specifically so the
+  suite's own orchestration could be exercised against a fake backend in
+  under 4 seconds of test time, rather than requiring a real
+  subprocess/model/network call for every test -- the same convention
+  every earlier day already established for `run_baseline`.
+- `SuiteState` persistence copies Day 23's atomic write-then-rename
+  pattern (`tempfile.mkstemp` + `os.replace`) rather than inventing a new
+  one, so a crash mid-write can't leave an unparseable state file that
+  would break `--resume`.
+- Recommendation ranking reuses Day 14's exact framing ("best observed
+  ... within this tested search space," every violated constraint named
+  when nothing is feasible) rather than inventing new language for the
+  same kind of claim.
+
+**Test outcomes (measured, this session):**
+- `ruff check src tests` / `mypy src` -> both clean (after fixing E501/
+  import-sort issues in the new package and `cli/main.py` during
+  development).
+- `pytest tests/unit/test_experiment_suite.py -q` -> 10 passed.
+- `pytest tests/unit tests/integration -q` -> 470 passed, 3 failed (same
+  pre-existing `test_hardware_detector.py::TestDetectGPU` failures), 2
+  skipped -- net +10 over Day 24's 460.
+- `python -m inference_optimizer experiment run --config
+  configs/full_experiment_smoke.yaml --dry-run` -> readiness OK, printed
+  the one-choice stage plan, no backend started.
+- `python -m inference_optimizer experiment run --config
+  configs/full_experiment_smoke.yaml` (real run, real GGUF checkpoint) ->
+  readiness OK, baseline completed, concurrency sweep completed (levels
+  1 and 2), recommended its only choice at a real measured throughput
+  (~5.5-6.0 req/s across repeated runs -- varies run to run, never a
+  fixed/fabricated number), `suite_report.json`/`.md` written under
+  `results/experiment_suite/<run_id>/`.
+- A `--resume` rerun against the same fixed `run_id` completed in ~2.5
+  seconds and logged `suite_choice_skipped_already_completed` -- the
+  already-completed choice's `backend_factory` was not called again.
+- A deliberate two-choice run (`good` + a `backend_type: vllm` choice)
+  confirmed the vLLM choice fails with this project's own real,
+  pre-existing error message (no official Windows build) while `good`
+  still completes and is still recommended -- failure recovery verified
+  against a real failure mode, not only a synthetic one.
+- `python -m inference_optimizer experiment run --config
+  configs/full_experiment.yaml --dry-run` -> readiness OK, printed both
+  choices' stage plans plus the regression-comparison reference. **Not
+  run for real this session** -- per the brief's "Do not perform the full
+  expensive benchmark suite automatically unless resources permit."
+
+**Integration problem found and fixed while running the smoke test:**
+- A unit test building the recommendation stage with
+  `run_concurrency_sweep=False` (to isolate `backend_factory` call
+  counting for the failure-recovery test) found every completed choice
+  stayed unranked with `recommendation=None`, because
+  `build_suite_report` only ever read concurrency-sweep throughput data.
+  Fixed by adding `_baseline_metrics` as a fallback in `report.py`
+  (mean/worst-p95/worst-failure-rate from the baseline's own repeats) and
+  recording which source was actually used (`metrics_source`) in both the
+  JSON and Markdown report, so a reader is never left guessing whether a
+  number came from real concurrent load or just the single-stream
+  baseline.
+
+**Unresolved/deferred:**
+- The concurrency sweep's `worst_p95_latency_ms` inherits Day 11's
+  already-documented `StreamingResponse` header-withholding measurement
+  gap (near-instant post-TTFT relay through the in-process ASGI client,
+  not real generation time) -- stated in docs/experiment_suite.md, not
+  silently trusted.
+- `configs/full_experiment.yaml`'s real cost (2 backend starts, a
+  6-level sweep each, a 20-example quality eval) was deliberately not
+  spent this session, per the brief; running it for real is a separate,
+  explicit decision for the user to make.
+- No experiment database (same as every day since 22/23) -- state is one
+  JSON file per run under `results/experiment_suite/<run_id>/`.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 24)
+## Current architecture (Day 25)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -450,3 +450,44 @@ see docs/deployment.md for the exact commands and results, and
 PROGRESS.md's Day 24 entry for anything that could not be verified. Full
 suite `pytest tests/unit tests/integration -q` -> 460 passed, same 3
 pre-existing unrelated failures, 2 skipped.
+Day 25 adds an end-to-end automated benchmark experiment suite
+(`experiment_suite/`, `python -m inference_optimizer experiment run
+--config configs/full_experiment.yaml`, a nested Typer sub-app) that
+orchestrates existing, already-tested day modules per configured
+quantization choice -- real readiness/config validation (hardware +
+every referenced model config/workload/GGUF path actually checked to
+exist), Day 6's baseline (warmup + workload + Day 8 profiling), a Day
+14-pattern closed-loop concurrency sweep (`experiment_suite/sweep.py`,
+new), optional Day 16 quality evaluation with a reference-vs-candidate
+regression comparison, then a recommendation ranked by measured
+throughput (falling back to baseline throughput when the sweep is
+disabled/unavailable, `metrics_source` says which) among choices
+satisfying configured p95-latency/failure-rate constraints. Adds no new
+measurement logic of its own -- every number comes from an already-built
+day's own function. A per-choice `try`/`except` means one bad
+quantization config never aborts the rest of the run (failure recovery);
+`--resume` reloads a run's persisted `state.json` (atomic write-then-
+rename, same pattern as Day 23's experiment store) and skips any choice
+already `completed`, retrying `failed` ones. Every stage starts and stops
+its own backend in its own `try`/`finally`, so nothing is left running
+once a choice returns (clean shutdown, by construction, not a new
+mechanism). `--dry-run` shows readiness + the per-choice stage plan with
+no backend started. **A real run** of the new, deliberately tiny
+`configs/full_experiment_smoke.yaml` (1 quantization choice, 2 workload
+samples, 1 warmup/repeat, a 2-level sweep, no quality eval) completed in
+seconds against the real GGUF checkpoint on this machine and recommended
+its only choice; a `--resume` rerun against the same `run_id` confirmed
+in ~2.5s that the completed choice was skipped, no new backend started.
+`configs/full_experiment.yaml` (both real quantization choices, a
+6-level sweep, quality eval) was validated via `--dry-run` only and
+deliberately **not run for real this session**, per the brief's "Do not
+perform the full expensive benchmark suite automatically unless resources
+permit." A unit test building the suite's own recommendation logic with
+the sweep disabled caught a real integration gap before any live run hit
+it (no recommendation possible with zero sweep data for every completed
+choice) -- fixed by adding a baseline-throughput fallback. 10 new tests in
+`tests/unit/test_experiment_suite.py` (config validation, readiness,
+dry-run, happy path, resume-skip, one-choice-failure-does-not-abort),
+all against a fake backend, no real subprocess/model/network call. Full
+suite `pytest tests/unit tests/integration -q` -> 470 passed, same 3
+pre-existing unrelated failures, 2 skipped. See docs/experiment_suite.md.
