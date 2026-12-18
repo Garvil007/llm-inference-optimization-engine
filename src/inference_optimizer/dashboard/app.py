@@ -27,7 +27,10 @@ from inference_optimizer.dashboard import (
     load_run,
     load_simulator,
 )
+from inference_optimizer.dashboard.experiment_client import ExperimentApiClient
 from inference_optimizer.hardware import detect_hardware
+
+_DEFAULT_EXPERIMENT_API_URL = "http://127.0.0.1:8100"
 
 _NA = "N/A"
 
@@ -299,6 +302,69 @@ def _export_section(experiments: list[ExperimentRef]) -> None:
         )
 
 
+def _live_experiments_section() -> None:
+    """Day 23: talks to the experiment management API over HTTP only
+    (ExperimentApiClient) -- never imports experiment_api/backends/
+    benchmark modules directly. Shows "experiment API unavailable" rather
+    than crashing when that service isn't running (it is a separate
+    process, started via `python -m inference_optimizer experiment-api`)."""
+    st.subheader("Live experiments (Day 23 experiment management API)")
+    base_url = st.text_input("Experiment API base URL", value=_DEFAULT_EXPERIMENT_API_URL)
+    client = ExperimentApiClient(base_url)
+
+    ok, reason, configs = client.list_experiment_configs()
+    if not ok:
+        st.warning(f"Experiment API unavailable at {base_url}: {reason}")
+        return
+
+    rec_ok, _rec_reason, recommended = client.get_recommended_config()
+    if rec_ok and recommended and recommended.get("available"):
+        st.info(
+            f"Recommended config: {recommended.get('candidate_id')} "
+            f"({_fmt(recommended.get('successful_output_tokens_per_second'))} tok/s, "
+            f"p95={_fmt(recommended.get('latency_ms_p95'))}ms) -- "
+            f"{recommended.get('rationale', _NA)}"
+        )
+
+    with st.form("start_experiment_form"):
+        options = {f"{c['experiment_type']}: {c['config_path']}": c for c in configs}
+        choice = st.selectbox("Experiment config", list(options) or [_NA])
+        submitted = st.form_submit_button("Start experiment")
+        if submitted and options:
+            selected_config = options[choice]
+            start_ok, start_reason, record = client.start_experiment(
+                selected_config["experiment_type"], selected_config["config_path"]
+            )
+            if start_ok and record:
+                st.success(f"Started experiment {record['experiment_id']}")
+            else:
+                st.error(f"Failed to start experiment: {start_reason}")
+
+    exp_ok, exp_reason, experiments_live = client.list_experiments()
+    if not exp_ok:
+        st.warning(f"Could not list experiments: {exp_reason}")
+        return
+    if not experiments_live:
+        st.caption("No experiments started via this API yet.")
+        return
+
+    for record in experiments_live:
+        cols = st.columns([3, 1, 1])
+        cols[0].write(
+            f"**{record['experiment_id']}** ({record['experiment_type']}) -- "
+            f"{record['status']}"
+        )
+        if record["status"] in ("queued", "running"):
+            if cols[1].button("Cancel", key=f"cancel_{record['experiment_id']}"):
+                client.cancel_experiment(record["experiment_id"])
+                st.rerun()
+        elif record["status"] == "completed":
+            if cols[1].button("Metrics", key=f"metrics_{record['experiment_id']}"):
+                metrics_ok, _metrics_reason, metrics = client.get_metrics(record["experiment_id"])
+                if metrics_ok and metrics:
+                    st.json(metrics.get("metrics", {}))
+
+
 def main() -> None:
     st.set_page_config(page_title="LLM Inference Optimization Engine", layout="wide")
     st.title("LLM Inference Optimization Engine -- Dashboard")
@@ -321,6 +387,7 @@ def main() -> None:
         _resource_section(selected)
     _quality_vs_performance_section(experiments)
     _pareto_section(experiments)
+    _live_experiments_section()
     _export_section(experiments)
 
 

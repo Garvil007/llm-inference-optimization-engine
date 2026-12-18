@@ -1281,6 +1281,103 @@ frontier section only reads the single most-recent optimizer report type
 per selector choice, not a cross-report frontier merge across multiple
 optimizer runs -- out of the brief's stated scope.
 
+## Day 23: Experiment management API
+
+New `experiment_api/` package: `schemas.py` (typed request/response
+models, closed `ExperimentType` Literal of the nine startable experiment
+types -- `regression` excluded since it compares two existing reports
+rather than starting a run), `security.py` (path-traversal-safe
+`resolve_config_path`, fixed-argv `build_command`, per-type GPU-exclusive
+defaults, known report-glob table), `store.py` (`ExperimentStore`:
+atomically-written JSON status file per experiment under
+`results/experiments/<id>/status.json` -- no experiment database, same
+decision as Day 22), `registry.py` (lists models via
+`backends.load_model_config`, backends as a static table with vLLM marked
+unavailable per the documented Windows/no-CUDA-host gap, and known
+default configs per experiment type), `runner.py` (`ExperimentRunner`:
+bounded-concurrency worker pool over a bounded `asyncio.Queue`, a shared
+`asyncio.Lock` serializing GPU-exclusive jobs, real `asyncio.subprocess`
+child processes, safe terminate-then-kill cancellation), `metrics.py`
+(dispatches to Day 22's `dashboard.loaders` by experiment type -- no
+duplicate parsing logic), `compare.py` (reuses Day 20's
+`check_compatibility` for baseline/quantization-shaped reports; a weaker
+same-experiment_type-only check for everything else, stated explicitly in
+the response so it's never mistaken for the stronger check),
+`recommendation.py` (reads Day 14/17's `OptimizationRecommendation`
+unchanged), `app.py` (wires all nine endpoints). New `experiment-api` CLI
+command launches it via uvicorn on port 8100, separate from `serve`.
+
+**Process management.** Every experiment launches as
+`asyncio.create_subprocess_exec(sys.executable, "-m",
+"inference_optimizer", <subcommand>, "--config", <path>)` -- a fixed argv
+list, never a shell string, and `config_path` must resolve (via
+`Path.resolve()` + `is_relative_to`) to a real `.yaml` file inside
+`configs/`, blocking `../` traversal and absolute-path escapes before the
+argv is even built. The brief explicitly forbids running heavy GPU
+benchmarking as an in-process FastAPI background task; this API's process
+only awaits the child's exit from a worker task, it never runs
+benchmark/backend code in its own event loop.
+
+**Bounded concurrency and GPU exclusivity.** `max_concurrent_jobs` worker
+tasks (default 1, this machine's single GPU) pull from one
+`asyncio.Queue(maxsize=max_queue_size)`; a full queue rejects new
+submissions with 429 rather than growing unboundedly. Every experiment
+type that starts a backend defaults `gpu_exclusive=true` (only
+`reliability`, which never touches a real backend, defaults false); a
+single shared `asyncio.Lock` serializes every `gpu_exclusive` job
+regardless of `max_concurrent_jobs`, so two GPU-using experiments can
+never run simultaneously unless a caller explicitly passes
+`gpu_exclusive: false` on both (the brief's "unless intentionally
+configured" clause). Verified directly in
+`TestGpuExclusivity::test_two_gpu_exclusive_jobs_serialize`: two
+gpu_exclusive jobs submitted together with `max_concurrent_jobs=2` never
+both report `running`.
+
+**Reuse over reimplementation.** `/experiments/{id}/metrics` reuses Day
+22's `dashboard.loaders`, never a second parser for the same report
+schemas. `/experiments/compare` reuses Day 20's real
+`regression.compatibility.check_compatibility`. `/recommended-config`
+reads Day 14/17's own stored recommendation, never recomputing it (same
+rationale as Day 22's Pareto section: a second code path could silently
+disagree with the optimizer's own answer).
+
+**Connecting the Streamlit dashboard.** New
+`dashboard/experiment_client.py`: a thin `httpx` wrapper that never
+imports `experiment_api` or any benchmarking module directly -- same
+HTTP-only boundary as every other external call this project makes from
+the dashboard. `app.py` gained a "Live experiments" section (lists
+configs, starts an experiment, polls status, shows metrics, cancels a
+running job) that shows an "unavailable" warning instead of crashing when
+the experiment API isn't running.
+
+**Testing.** 16 tests in `tests/unit/test_experiment_api.py` (registry
+against real configs on this machine; config-path-traversal rejection;
+full start-to-completed lifecycle against a mocked fast subprocess
+command; cancel-while-running; cancel/get on an unknown id -> 404; bad
+config path -> 422; metrics-unavailable-while-queued; GPU-exclusivity
+serialization under `max_concurrent_jobs=2`; recommended-config against
+the real `reports/optimizer/optimizer_report.json` and against an empty
+repo) plus 2 tests in `tests/unit/test_dashboard_experiment_client.py`
+(a real uvicorn server in a background thread, exercising
+`ExperimentApiClient`'s actual HTTP calls over a real socket -- not just
+an ASGI transport -- plus an unreachable-server case). Full suite
+`pytest tests/unit tests/integration -q` -> 459 passed, same 3
+pre-existing unrelated `test_hardware_detector.py` failures, 2 skipped.
+ruff/mypy clean. The updated Streamlit app was also relaunched
+(`streamlit run ... --server.headless true`) and confirmed HTTP 200 with
+no traceback, including the new section.
+
+**Not built this session**: no authentication (same local/dev-only scope
+as `serve`/`dashboard`); no log-streaming endpoint (stderr is captured
+only on failure, truncated to 4000 chars, in the status record); fixed-
+filename reports for `load_test`/`batching`/`context_length`/`simulator`/
+`optimizer`/`reliability` can be overwritten by a later same-type run
+(correct under this scheduler's own GPU-exclusivity serialization, the
+default, but ambiguous if a caller disables it) -- a limitation of nine
+already-built CLI commands' own output paths, not solved here; no
+dashboard loader exists for `batching`/`context_length` report shapes, so
+their `/metrics` responses are reported unavailable rather than guessed.
+
 ## Not yet built
 
 A real run confirming the

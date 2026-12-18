@@ -1169,6 +1169,32 @@ def dashboard(
         raise typer.Exit(code=exc.returncode) from exc
 
 
+@app.command("experiment-api")
+def experiment_api(
+    host: str = typer.Option("127.0.0.1", help="Host to bind the experiment API to."),
+    port: int = typer.Option(8100, help="Port to bind the experiment API to."),
+    max_concurrent_jobs: int = typer.Option(
+        1, help="Bounded job concurrency (this machine's single GPU -> 1 by default)."
+    ),
+    max_queue_size: int = typer.Option(10, help="Bounded job queue size."),
+) -> None:
+    """Run Day 23's experiment management API (uvicorn), blocking until
+    interrupted. Separate from `serve` (which serves inference requests);
+    this manages benchmark experiments as subprocess jobs. See
+    docs/experiment_api.md."""
+    import uvicorn
+
+    from inference_optimizer.experiment_api import create_experiment_api
+
+    uvicorn.run(
+        create_experiment_api(
+            max_concurrent_jobs=max_concurrent_jobs, max_queue_size=max_queue_size
+        ),
+        host=host,
+        port=port,
+    )
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

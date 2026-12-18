@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 22)
+## Current architecture (Day 23)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -394,3 +394,31 @@ tests/integration -q` -> 441 passed, same 3 pre-existing unrelated
 failures, 2 skipped. The app itself was also smoke-tested by actually
 launching `streamlit run` and confirming HTTP 200 with no traceback, not
 just at the loader layer. See docs/dashboard.md.
+Day 23 adds an experiment management API (new `experiment_api/` package,
+`python -m inference_optimizer experiment-api`, default port 8100) -- a
+separate FastAPI service from `serve`'s inference API, with nine endpoints
+(models/backends/configs listing, start/status/list/metrics/compare/
+recommended-config/cancel). Every experiment is a real child OS process
+(`asyncio.create_subprocess_exec` running one of the nine already-built CLI
+subcommands, fixed argv, never a shell string) -- never an in-process
+FastAPI background task, per the brief. `security.py` restricts
+`config_path` to a real `.yaml` file inside `configs/` (blocks `../`
+traversal) before building that argv. `ExperimentRunner` bounds job
+concurrency with `max_concurrent_jobs` worker tasks pulling from a bounded
+queue (429 when full) and serializes every GPU-using experiment type
+through one shared `asyncio.Lock` regardless of that bound -- this
+machine's single GPU can't run two such jobs at once unless a caller
+explicitly sets `gpu_exclusive: false`. No experiment database exists
+(same as Day 22); status persists as one atomically-written JSON file per
+experiment under `results/experiments/<id>/status.json`. Metrics reuse Day
+22's `dashboard.loaders` and comparison reuses Day 20's real
+`check_compatibility` rather than re-parsing/re-deriving either; the
+recommended-config endpoint reads Day 14/17's own recommendation
+unchanged. The Streamlit dashboard gained a "Live experiments" section
+talking to this API over plain HTTP only (`dashboard/experiment_client.py`
+-- never imports `experiment_api` directly), consistent with Day 22's
+dashboard/benchmarking-logic separation. 18 new tests (16 lifecycle/
+security/registry/GPU-exclusivity tests against mocked subprocess
+commands, plus 2 real-uvicorn-server dashboard-client tests); full suite
+`pytest tests/unit tests/integration -q` -> 459 passed, same 3
+pre-existing unrelated failures, 2 skipped. See docs/experiment_api.md.

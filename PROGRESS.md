@@ -2073,3 +2073,117 @@ session, not added.
   result-file naming convention needs a new registry entry added by hand.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 23: Experiment management API
+
+**Task (verbatim):**
+```
+DAY 23: Implement an experiment management API.
+
+Add FastAPI endpoints for:
+- Listing models and inference backends.
+- Listing experiment configurations.
+- Starting a benchmark experiment.
+- Retrieving experiment status.
+- Listing historical experiments.
+- Retrieving benchmark metrics.
+- Comparing compatible experiments.
+- Retrieving recommended configurations.
+- Cancelling a running experiment.
+
+Use a single-host experiment runner initially.
+
+Implement safe process management, bounded job concurrency, and persistent
+experiment status.
+
+Prevent simultaneous conflicting experiments on the same GPU unless
+intentionally configured.
+
+Do not use in-process FastAPI background tasks for heavy, long-lived GPU
+benchmarking if a separate managed worker is more reliable.
+
+Add schema validation and safeguards against arbitrary shell command
+execution.
+
+Connect the Streamlit dashboard to these endpoints.
+
+Write API tests and verify experiment lifecycle behavior.
+```
+
+**Files touched:**
+- New `src/inference_optimizer/experiment_api/` package: `__init__.py`,
+  `schemas.py`, `security.py`, `store.py`, `registry.py`, `runner.py`,
+  `metrics.py`, `compare.py`, `recommendation.py`, `app.py`.
+- `src/inference_optimizer/cli/main.py`: new `experiment-api` command
+  (launches via uvicorn, default port 8100, mirrors `serve`'s pattern).
+- New `src/inference_optimizer/dashboard/experiment_client.py` (httpx
+  wrapper, no direct imports of `experiment_api` or benchmarking modules).
+- `src/inference_optimizer/dashboard/app.py`: new "Live experiments"
+  section wired into `main()`.
+- New `tests/unit/test_experiment_api.py` (16 tests) and
+  `tests/unit/test_dashboard_experiment_client.py` (2 tests, real uvicorn
+  server in a background thread).
+- New `docs/experiment_api.md`.
+- `CLAUDE.md`/`ARCHITECTURE.md`: Day 23 sections added.
+
+**Design decisions:**
+- `regression` is deliberately excluded from the startable `ExperimentType`
+  set -- it compares two already-completed reports, not a config, so it
+  doesn't fit the "start an experiment" shape. The compare endpoint covers
+  comparing any two completed experiments generically instead.
+- Every experiment is a real child OS process
+  (`asyncio.create_subprocess_exec`, fixed argv, never `shell=True`)
+  running one of the nine already-built CLI subcommands, never run
+  in-process -- directly satisfies the brief's explicit "do not use
+  in-process FastAPI background tasks for heavy GPU benchmarking" rule.
+- `config_path` is restricted to a real `.yaml` file inside `configs/`
+  via `Path.resolve()` + `is_relative_to` (blocks `../` traversal and
+  absolute-path escapes) before any argv is built -- the brief's
+  "safeguards against arbitrary shell command execution" requirement.
+- GPU exclusivity is a single shared `asyncio.Lock`, not a second
+  semaphore layered on top of `max_concurrent_jobs` -- simpler, and
+  correctly serializes GPU-using experiments even when
+  `max_concurrent_jobs > 1` for non-GPU types like `reliability`.
+- No experiment database -- persistent status is one atomically-written
+  JSON file per experiment, same no-DB decision as Day 22, extended to a
+  write path (not just reads).
+- Metrics retrieval reuses Day 22's `dashboard.loaders` rather than a
+  second parser; comparison reuses Day 20's `check_compatibility`;
+  recommended-config reads Day 14/17's stored recommendation unchanged --
+  all three avoid a second code path that could silently disagree with an
+  existing, already-tested one.
+- The dashboard's new section talks to the experiment API only over HTTP
+  (`experiment_client.py`), preserving Day 22's dashboard/benchmarking-
+  logic separation -- the dashboard still never imports `experiment_api`
+  or any benchmarking module directly.
+
+**Test outcomes (measured, this session):**
+- `pytest tests/unit/test_experiment_api.py -v` -> 16 passed, 0 skipped.
+- `pytest tests/unit/test_dashboard_experiment_client.py -v` -> 2 passed
+  (real uvicorn server on a free local port, real `httpx` calls over a
+  real socket -- not an ASGI transport).
+- `pytest tests/unit tests/integration -q` -> 459 passed, 3 failed (same
+  pre-existing `test_hardware_detector.py::TestDetectGPU` failures), 2
+  skipped (`real_backend`, opt-in, unset) -- net +18 over Day 22's 441.
+- `ruff check` -> clean after fixing one E501 in `runner.py`.
+- `mypy` on `experiment_api`, `cli/main.py`, and both new test files ->
+  all "Success: no issues found" after fixing one `metrics.py` type
+  error (two branches reused the same `points` variable name with
+  different element types; renamed one).
+- Live Streamlit smoke test: `streamlit run ... --server.headless true`
+  with the new "Live experiments" section relaunched; `curl` against root
+  and `/_stcore/health` both returned HTTP 200, no traceback in the log.
+
+**Unresolved/deferred:**
+- Fixed-filename reports (`load_test`/`batching`/`context_length`/
+  `simulator`/`optimizer`/`reliability`) can be overwritten by a later
+  same-type run; `ExperimentRunner`'s report lookup is correct under the
+  default GPU-exclusive serialization but ambiguous if a caller
+  deliberately disables it for two same-type experiments.
+- No log-streaming endpoint; stderr is captured only on failure (last
+  4000 chars) in the status record.
+- `batching`/`context_length` experiment types have no dashboard loader,
+  so `/metrics` reports them unavailable rather than guessing a parser.
+- No authentication (same local/dev-only scope as `serve`/`dashboard`).
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.
