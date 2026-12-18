@@ -1144,6 +1144,31 @@ def regression_check(
         raise typer.Exit(code=2)
 
 
+@app.command("dashboard")
+def dashboard(
+    port: int = typer.Option(8501, help="Port to bind the Streamlit dashboard to."),
+) -> None:
+    """Launch Day 22's Streamlit dashboard (reads result/report files under
+    results/ and reports/; never runs a benchmark itself). Requires the
+    `dashboard` extra (`pip install -e ".[dashboard]"`). See docs/dashboard.md."""
+    import subprocess
+    import sys
+
+    app_path = Path(__file__).resolve().parent.parent / "dashboard" / "app.py"
+    try:
+        subprocess.run(
+            [sys.executable, "-m", "streamlit", "run", str(app_path), "--server.port", str(port)],
+            check=True,
+        )
+    except FileNotFoundError as exc:
+        typer.echo(
+            "streamlit is not installed. Run: pip install -e \".[dashboard]\"", err=True
+        )
+        raise typer.Exit(code=1) from exc
+    except subprocess.CalledProcessError as exc:
+        raise typer.Exit(code=exc.returncode) from exc
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="Host to bind the API server to."),

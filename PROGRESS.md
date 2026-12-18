@@ -1992,3 +1992,84 @@ unchanged.
   session's latency/TTFT numbers under concurrent streaming load.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 22: Streamlit dashboard
+
+**Task:** Build a polished Streamlit dashboard with: system overview;
+benchmark experiment selector; KPIs for throughput/TTFT/TPOT/p95 latency;
+latency distribution plots; latency-vs-throughput plots; quantization
+comparison charts; GPU/CPU resource utilization charts; quality-vs-
+performance plots; Pareto frontier highlighting eligible configurations;
+exportable results and technical reports. Use Plotly for interactive
+charts. Read metrics from the existing experiment database and result
+files. Keep dashboard code separate from benchmarking logic. Show N/A for
+unavailable data, not invented values. Handle missing datasets, empty
+experiments, and different hardware configurations gracefully. Create
+smoke tests for dashboard data-loading functions and validate using real
+saved benchmark results.
+
+**Files touched:** `src/inference_optimizer/dashboard/{__init__,discovery,
+models,loaders,app}.py` (new package), `src/inference_optimizer/cli/main.py`
+(new `dashboard` command), `tests/unit/test_dashboard_loaders.py` (new,
+22 tests), `docs/dashboard.md` (new), `ARCHITECTURE.md`, `CLAUDE.md`,
+`PROGRESS.md`. `pyproject.toml`'s `dashboard` extra (streamlit+plotly) was
+already declared pre-session and unused until now -- installed this
+session, not added.
+
+**Design decisions:**
+- No experiment database exists in this project (checked: no SQLite file,
+  no DB dependency anywhere) -- the brief's "existing experiment database
+  and result files" is, here, the result/report files every earlier day's
+  CLI already writes. Stated explicitly in `dashboard/__init__.py` and
+  `docs/dashboard.md` rather than silently assumed or invented.
+- Dashboard code kept separate from benchmarking logic structurally:
+  `loaders.py` is the only file parsing benchmarking-domain schemas
+  (`BaselineReport`, `OptimizerReport`, etc.) directly; `app.py` (the
+  Streamlit script) imports only `dashboard.*` plus Day 2's read-only
+  `detect_hardware()` -- never `benchmark/`/`baseline/`/`optimizer/`
+  directly, and never starts a backend or runs a benchmark.
+- `discovery.py` uses a fixed glob-pattern registry rather than a generic
+  recursive scan, so each experiment kind's location is explicit and
+  documented (mirrors Day 20's fixed-dimension-list design choice for
+  compatibility checks).
+- Every loader returns `None`/empty on missing or malformed input rather
+  than raising, and every UI section checks for that and renders "N/A" --
+  verified by dedicated `tmp_path`-based tests, not just by real-data
+  tests.
+- The Pareto frontier section reads Day 14/17's own `pareto_frontier`/
+  `ranked_feasible` fields directly rather than recomputing them, to avoid
+  the dashboard silently disagreeing with the optimizer's own answer.
+
+**Test outcomes (measured, this session):**
+- `pytest tests/unit/test_dashboard_loaders.py -v` -> 22 passed, 0 skipped
+  (every real result file the tests target was present on this machine).
+- `pytest tests/unit tests/integration -q` -> 441 passed, 3 failed (same
+  pre-existing `test_hardware_detector.py::TestDetectGPU` failures), 2
+  skipped (`real_backend`, opt-in, unset).
+- `ruff check` -> clean after fixing 4 line-length violations and 2
+  B023 loop-variable-closure warnings in `loaders.py` (fixed by binding
+  `row` as a default argument rather than relying on closure capture).
+- `mypy src/inference_optimizer/dashboard` and `mypy
+  src/inference_optimizer/cli/main.py` -> both "Success: no issues found"
+  after fixing 5 narrowing errors (switched `value not in (None, "")` to
+  an explicit `value is None or value == ""` check mypy can narrow on, and
+  replaced two ambiguous list comprehensions with an explicit typed
+  accumulation loop in `RunView.kpis()`).
+- Live app smoke test: `streamlit run ... --server.headless true` launched
+  with no traceback in its log; `curl` against its root and
+  `/_stcore/health` both returned HTTP 200 -- an actual rendered-page
+  check, not only a loader-layer unit test.
+
+**Unresolved/deferred:**
+- No authentication/multi-user support (same local/dev-only scope as Day
+  4's `serve`).
+- The latency-vs-throughput plot mixes requests/s (simulator) and tok/s
+  (load-test) on one axis without converting between them -- stated as a
+  labeling choice (the conversion isn't always well-defined), not hidden.
+- The Pareto frontier selector shows one optimizer report at a time, not
+  a merged frontier across multiple optimizer runs -- out of this day's
+  stated scope.
+- `discovery.py`'s registry is a fixed pattern list; a future day's new
+  result-file naming convention needs a new registry entry added by hand.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

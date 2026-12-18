@@ -1213,6 +1213,74 @@ when `--output` is omitted) -- recovered via `git checkout`, disclosed, not
 hidden. See `WEEK3_REPORT.md` for full tables, the readiness review (5
 named risks, none of them silent), and reproduction commands.
 
+## Day 22: Streamlit dashboard
+
+New `src/inference_optimizer/dashboard/` package (`discovery.py`,
+`loaders.py`, `models.py`, `app.py`), run via `python -m inference_optimizer
+dashboard` (subprocess-launches `streamlit run dashboard/app.py`) or
+directly with `streamlit run`. Needs the pre-existing `dashboard` extra
+(`streamlit`+`plotly`, declared in `pyproject.toml` since before this day,
+unused until now).
+
+**No experiment database.** Checked: no SQLite file, no DB client
+dependency anywhere in this repo. "The existing experiment database and
+result files" from the brief is, here, just the result/report files
+every earlier day's CLI command already writes under `results/`/
+`reports/`. `discovery.py` scans a fixed registry of glob patterns against
+both trees and returns `ExperimentRef`s for the selector; an empty
+registry match (no files found) returns an empty list, never an error.
+
+**Dashboard code kept separate from benchmarking logic**, structurally,
+not just by convention: `loaders.py` is the only file that parses
+benchmarking-domain JSON/CSV shapes (`BaselineReport`, Day 14's
+`OptimizerReport`, Day 9's quantization comparison CSV, Day 10/15/16/18's
+report JSON) directly, and it always returns typed, `None`-safe
+`dashboard/models.py` views. `app.py` (the actual Streamlit script)
+imports only `inference_optimizer.dashboard.*` plus Day 2's read-only
+`detect_hardware()` for the system-overview panel -- never `benchmark/`,
+`baseline/`, `optimizer/`, or `backends/` directly, and it never starts a
+backend or runs a benchmark itself.
+
+All 10 brief sections render against this machine's real data: system
+overview (live `detect_hardware()`), an experiment selector, KPIs (mean
+across a run's repeats, p50/p95 per `BenchmarkSummary`), a latency
+distribution histogram (from a run's companion `*_observations.jsonl`),
+a latency-vs-throughput scatter (Day 10 load-test + Day 15 simulator,
+units labeled per point rather than forced onto one fabricated axis), the
+Day 9 quantization comparison bar chart + full table, a resource
+utilization time series (from the run's own `resource_profile.csv_path`,
+Day 8's profiler, GPU series explicitly labeled device-wide), a quality-
+vs-performance scatter (Day 16/17 eval scores paired with quantization
+throughput by label, `x=None` when no match exists rather than a
+fabricated pairing), a Pareto frontier plot reading Day 14/17's own
+`pareto_frontier`/`ranked_feasible` fields directly (never recomputed
+here, to avoid silently disagreeing with the optimizer's own answer), and
+export buttons for already-existing report files (nothing generated on
+the fly). Missing data renders as the literal string "N/A", never a
+fabricated number -- verified by dedicated missing/malformed-input test
+cases, not just by real-data cases.
+
+**Testing**: 22 new smoke tests in `tests/unit/test_dashboard_loaders.py`,
+split between real-data cases (every one validated against an actual file
+already on this machine -- a Day 6 baseline report, Day 10 load-test
+report, Day 15 simulator report, Day 9 quantization CSV, a Day 16 eval
+report, Day 14 optimizer report, and Day 18 reliability report -- zero
+skips this session) and `tmp_path`-based missing/malformed-input cases.
+Full suite `pytest tests/unit tests/integration -q` -> 441 passed, same 3
+pre-existing unrelated `test_hardware_detector.py` failures, 2 skipped.
+The Streamlit app itself was also smoke-tested by actually launching it
+(`streamlit run ... --server.headless true`) and confirming an HTTP 200
+from its root and `/_stcore/health` with no traceback in its log -- a
+real end-to-end check, not only a loader-layer unit test.
+
+**Not built this session**: no authentication (same local/dev-only scope
+as Day 4's `serve`); the latency-vs-throughput plot mixes requests/s and
+tok/s across its two sources rather than converting one to the other
+(not always well-defined, stated as a labeling choice); the Pareto
+frontier section only reads the single most-recent optimizer report type
+per selector choice, not a cross-report frontier merge across multiple
+optimizer runs -- out of the brief's stated scope.
+
 ## Not yet built
 
 A real run confirming the

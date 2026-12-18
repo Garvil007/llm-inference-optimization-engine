@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 21)
+## Current architecture (Day 22)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -370,3 +370,27 @@ the optimizer's recommendation over the plain reference.** Full suite
 `pytest tests/unit tests/integration -q` -> 419 passed, same 3
 pre-existing unrelated failures, 2 skipped. See `WEEK3_REPORT.md` for the
 comparison table, readiness review, and reproduction commands.
+Day 22 adds a Streamlit dashboard (new `dashboard/` package, `python -m
+inference_optimizer dashboard`, needs the pre-existing `dashboard` extra
+-- streamlit+plotly). There is no experiment database in this project
+(checked); it reads only the result/report files every earlier day's CLI
+already writes under `results/`/`reports/`, via a fixed glob-pattern
+registry (`discovery.py`). `loaders.py` is the only file touching
+benchmarking-domain schemas directly (`BaselineReport`, Day 14's
+`OptimizerReport`, Day 9's quantization CSV, etc.) and returns typed,
+None-safe views; `app.py` (the Streamlit script) imports only
+`inference_optimizer.dashboard.*` and the read-only hardware detector --
+never `benchmark/`/`baseline/`/`optimizer/` directly, keeping dashboard
+code separate from benchmarking logic. All 10 brief sections (system
+overview, experiment selector, KPIs, latency distribution, latency-vs-
+throughput, quantization comparison, resource utilization, quality-vs-
+performance, Pareto frontier reusing Day 14's own frontier unchanged, and
+exports of already-existing files) render against this machine's real
+results with zero fabricated values -- missing data shows "N/A", never a
+guessed number. 22 new smoke tests in `tests/unit/test_dashboard_loaders.py`
+(real-data cases against actual files on this machine, zero skips, plus
+missing/malformed-input cases), full suite `pytest tests/unit
+tests/integration -q` -> 441 passed, same 3 pre-existing unrelated
+failures, 2 skipped. The app itself was also smoke-tested by actually
+launching `streamlit run` and confirming HTTP 200 with no traceback, not
+just at the loader layer. See docs/dashboard.md.
