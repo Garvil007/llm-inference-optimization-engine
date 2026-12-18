@@ -179,6 +179,37 @@ class TestLifecycleCancel:
             assert cancel_resp.json()["status"] == "cancelled"
 
     @pytest.mark.asyncio
+    async def test_shutdown_terminates_running_subprocess(
+        self, repo: Path, slow_command: None
+    ) -> None:
+        """Day 24: clean shutdown procedure -- exiting the lifespan context
+        (same path as a container receiving SIGTERM) must terminate any
+        still-running benchmark subprocess and mark it cancelled, not leave
+        it orphaned."""
+        app = create_experiment_api(repo_root=repo, max_concurrent_jobs=1)
+        transport = httpx.ASGITransport(app=app)
+        experiment_id: str
+        async with (
+            httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+            app.router.lifespan_context(app),
+        ):
+            resp = await client.post(
+                "/experiments",
+                json={"experiment_type": "load_test", "config_path": "configs/fake.yaml"},
+            )
+            experiment_id = resp.json()["experiment_id"]
+            await _poll_status(client, experiment_id, "running")
+            # Deliberately exit the lifespan context (-> stop_workers()) with
+            # the job still running -- no explicit cancel call here.
+
+        from inference_optimizer.experiment_api.store import ExperimentStore
+
+        store = ExperimentStore(root=repo / "results" / "experiments")
+        record = store.load(experiment_id)
+        assert record is not None
+        assert record.status == "cancelled"
+
+    @pytest.mark.asyncio
     async def test_cancel_unknown_experiment_404(self, repo: Path) -> None:
         app = create_experiment_api(repo_root=repo, max_concurrent_jobs=1)
         transport = httpx.ASGITransport(app=app)

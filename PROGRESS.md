@@ -2187,3 +2187,133 @@ Write API tests and verify experiment lifecycle behavior.
 - No authentication (same local/dev-only scope as `serve`/`dashboard`).
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 24: Containerized deployment
+
+**Task (verbatim):**
+```
+DAY 24: Containerize the LLM Inference Optimization Engine.
+
+Implement:
+1. A Dockerfile for the FastAPI control plane.
+2. A Dockerfile or compatible setup for the dashboard.
+3. Docker Compose services for API, dashboard, and optional monitoring.
+4. Documented deployment of the model-serving backend.
+5. Persistent volumes for experiment results.
+6. Environment-based configuration.
+7. Health checks.
+8. Resource limits where supported.
+9. Separate CPU and NVIDIA GPU deployment instructions.
+10. A clean shutdown procedure for benchmark workers.
+
+Use pinned or documented dependency versions.
+
+Avoid embedding model download tokens or secrets into images.
+
+Ensure the deployment reflects the actual backend architecture and does
+not pretend GPU support exists on unsupported platforms.
+
+Test image builds and service startup where Docker is available.
+
+Provide complete setup and troubleshooting documentation.
+```
+
+**Files touched:**
+- New `docker/api.Dockerfile`, `docker/api.gpu.Dockerfile`,
+  `docker/dashboard.Dockerfile`.
+- New `docker-compose.gpu.yml`; `docker-compose.yml` rewritten (Day 19's
+  monitoring-only file -> full stack, monitoring moved behind a profile).
+- `monitoring/prometheus.yml`: scrape target changed from
+  `host.docker.internal:8000` to `api:8000` (the service now runs in the
+  same compose network).
+- New `.dockerignore`.
+- `src/inference_optimizer/experiment_api/runner.py`: `stop_workers()`
+  rewritten to actually terminate in-flight benchmark subprocesses (the
+  brief's "clean shutdown procedure"), new `terminate_timeout_seconds`
+  constructor param, `ProcessLookupError` race guards.
+- `src/inference_optimizer/experiment_api/app.py`: new `GET /health`.
+- `src/inference_optimizer/dashboard/app.py`: `_DEFAULT_EXPERIMENT_API_URL`
+  now reads `EXPERIMENT_API_BASE_URL` from the environment.
+- `tests/unit/test_experiment_api.py`: new
+  `test_shutdown_terminates_running_subprocess`.
+- New `docs/deployment.md`.
+- `CLAUDE.md`/`ARCHITECTURE.md`: Day 24 sections added.
+
+**Design decisions:**
+- One image (`docker/api.Dockerfile`) serves both the `api` and
+  `experiment-api` Compose services via different `command:` overrides,
+  rather than two near-identical Dockerfiles -- both need the same
+  `serving` extra and the same nine CLI subcommands available, so
+  duplicating the image would duplicate the dependency set for no benefit.
+- `docker/api.gpu.Dockerfile` is written to llama-cpp-python's own
+  documented CUDA build procedure but marked UNTESTED in the file itself
+  and in every doc referencing it -- there is no CUDA host anywhere in
+  this project's development history (CLAUDE.md Day 3/9), so claiming it
+  works without building and running it on one would violate the brief's
+  explicit "does not pretend GPU support exists on unsupported platforms"
+  rule. It deliberately does not attempt to make vLLM usable either.
+- Monitoring moved behind a Compose `profile` rather than staying always-on
+  -- the brief says "optional monitoring" explicitly, and Day 19's
+  always-on prometheus/grafana predates that requirement.
+- The actual "clean shutdown procedure for benchmark workers" required a
+  real code fix, not just a Dockerfile convention: cancelling an asyncio
+  worker task was already in place from Day 23 but never touched the real
+  child OS process, which would have been orphaned under `docker stop`.
+  Fixed in `runner.py`, not worked around with a shell wrapper script.
+- Results/reports persist via named Docker volumes (survive container
+  recreation); the model cache and configs stay as host bind-mounts since
+  they are human-managed inputs the container should never silently
+  vendor a stale copy of.
+- No model file, HF token, or `.env` secret is ever `COPY`'d into an
+  image layer -- checked directly in both Dockerfiles (only `pyproject.toml`,
+  `README.md`, and `src/` are copied) and in `.dockerignore`.
+
+**Test outcomes (measured, this session):**
+- `pytest tests/unit tests/integration -q` -> 460 passed, 3 failed (same
+  pre-existing `test_hardware_detector.py::TestDetectGPU` failures), 2
+  skipped -- net +1 over Day 23's 459 (the new shutdown test).
+- `ruff check src tests` / `mypy src` -> both clean.
+- Docker Desktop's engine was not running at the start of this session;
+  started and confirmed live via `docker version`/`docker info` before
+  building anything.
+- `docker build -f docker/api.Dockerfile -t inference-optimizer-api:test .`
+  -> succeeded (exit 0, ~1.55 GB image).
+- `docker build -f docker/dashboard.Dockerfile -t
+  inference-optimizer-dashboard:test .` -> succeeded (exit 0).
+- `docker compose up --build` (api + experiment-api + dashboard) -> all
+  three containers reached Compose `healthy` status. Verified with real
+  HTTP calls against the running containers, not just container status:
+  `GET http://localhost:8000/health` -> `{"healthy": true, ...,
+  "model_loaded": true}` (the real GGUF checkpoint actually loaded inside
+  the container); `GET http://localhost:8100/health` -> `{"healthy":
+  true}`; `GET http://localhost:8501/_stcore/health` -> HTTP 200; `POST
+  http://localhost:8000/generate` with a real prompt -> a real generated
+  response from the containerized llama.cpp backend; `GET
+  http://localhost:8100/experiment-configs` -> the real nine-entry
+  registry read from inside the container.
+- `docker compose down` -> completed in ~2 seconds, no orphaned
+  containers or processes.
+- **Found and fixed during this testing** (not assumed to work from
+  reading the compose file alone): the original
+  `GRAFANA_ADMIN_PASSWORD:?required` default broke plain `docker compose
+  up` even when the `monitoring` profile wasn't requested, because
+  Compose interpolates every service's environment block at parse time
+  regardless of profile activation. Switched to a labeled placeholder
+  default (`changeme-set-GRAFANA_ADMIN_PASSWORD`) and documented the real
+  requirement in docs/deployment.md instead of relying on Compose to
+  enforce it.
+- The GPU Dockerfile/compose override was **not** built or run this
+  session -- no CUDA host is available here, stated explicitly rather
+  than assumed to work from the Dockerfile's text alone.
+
+**Unresolved/deferred:**
+- GPU deployment path is unverified by construction (no CUDA host
+  available anywhere in this project's history).
+- No container-to-container TLS or authentication -- same local/dev-only
+  scope every earlier day's API/dashboard already carries.
+- A crashed (not gracefully stopped) `experiment-api` container still
+  leaves a `running` status record with a stale PID after restart --
+  persistent status doesn't re-verify a PID across a container restart;
+  a pre-existing Day 23 limitation, not addressed by containerizing it.
+- The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
+  remain unrelated to this day's scope and were left as found.

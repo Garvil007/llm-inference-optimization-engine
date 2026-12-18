@@ -1,0 +1,33 @@
+# Day 24: NVIDIA GPU override. UNTESTED on this machine (no CUDA host
+# available here -- see docker/api.gpu.Dockerfile's own warning). Use with
+# the base compose file, never alone:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+#
+# Requires the NVIDIA Container Toolkit installed on the Docker host
+# (https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/) and
+# Docker Compose v2 (the `deploy.resources.reservations.devices` syntax
+# below is the Compose Specification's documented way to request a GPU
+# without Swarm; `docker compose version` must report v2.x).
+services:
+  api:
+    build:
+      dockerfile: docker/api.gpu.Dockerfile
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  experiment-api:
+    build:
+      dockerfile: docker/api.gpu.Dockerfile
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

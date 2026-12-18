@@ -12,6 +12,7 @@ only renders what `dashboard/loaders.py` already parsed from disk.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -30,7 +31,10 @@ from inference_optimizer.dashboard import (
 from inference_optimizer.dashboard.experiment_client import ExperimentApiClient
 from inference_optimizer.hardware import detect_hardware
 
-_DEFAULT_EXPERIMENT_API_URL = "http://127.0.0.1:8100"
+_DEFAULT_EXPERIMENT_API_URL = os.environ.get("EXPERIMENT_API_BASE_URL", "http://127.0.0.1:8100")
+"""Day 24: Docker Compose sets EXPERIMENT_API_BASE_URL=http://experiment-api:8100
+(the service's Docker-network DNS name) -- falls back to localhost for a
+bare host-run dashboard, same default Day 23 shipped with."""
 
 _NA = "N/A"
 

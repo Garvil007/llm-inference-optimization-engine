@@ -73,6 +73,14 @@ def create_experiment_api(
             raise HTTPException(404, f"experiment {experiment_id!r} not found")
         return record
 
+    @app.get("/health")
+    def health() -> dict[str, bool]:
+        """Day 24: used by the Docker Compose healthcheck -- intentionally
+        checks nothing but this process's own liveness (no backend, no
+        subprocess), since a stuck benchmark job must never make this
+        control-plane service itself report unhealthy."""
+        return {"healthy": True}
+
     @app.get("/models", response_model=list[ModelInfo])
     def get_models() -> list[ModelInfo]:
         return registry.list_models(repo_root)

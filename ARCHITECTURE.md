@@ -1378,6 +1378,99 @@ already-built CLI commands' own output paths, not solved here; no
 dashboard loader exists for `batching`/`context_length` report shapes, so
 their `/metrics` responses are reported unavailable rather than guessed.
 
+## Day 24: Containerized deployment
+
+New `docker/api.Dockerfile` (CPU control plane -- `python:3.12-slim`,
+installs this repo's own `serving`/`profiling`/`benchmark`/`evaluation`/
+`report` pyproject extras, shared by both the `serve` and `experiment-api`
+compose services via different `command:` overrides on the same image),
+`docker/api.gpu.Dockerfile` (NVIDIA CUDA variant, `nvidia/cuda:12.4.1-
+devel-ubuntu22.04` base, builds llama-cpp-python from source with
+`CMAKE_ARGS="-DGGML_CUDA=on"` per that package's own documented CUDA
+build procedure -- explicitly marked UNTESTED in the file itself, since no
+CUDA host exists in this development environment, the same documented gap
+behind vLLM's scaffold-only status since Day 3/9; this image gives
+llama.cpp's existing, working backend GPU offload, it does not make vLLM
+usable), `docker/dashboard.Dockerfile` (Day 22's dashboard). New root
+`docker-compose.yml` replaces Day 19's monitoring-only file: `api`
+(port 8000), `experiment-api` (port 8100), and `dashboard` (port 8501)
+now run by default; `prometheus`/`grafana` moved behind an opt-in
+`monitoring` Compose profile (brief: "optional monitoring"). New
+`docker-compose.gpu.yml` overrides `api`/`experiment-api` to the GPU
+Dockerfile and adds a `deploy.resources.reservations.devices` NVIDIA GPU
+reservation (Compose Specification's documented non-Swarm GPU syntax) --
+also untested here.
+
+**Volumes and configuration.** Named volumes `results_data`/`reports_data`
+persist experiment output across container recreation (brief: "Persistent
+volumes for experiment results"); the GGUF model cache and `configs/` are
+host bind-mounts instead, since both are human-managed inputs, not
+application-written state. No model checkpoint and no secret/token is
+ever baked into an image -- the GGUF download happens before `docker
+compose up`, into a path that is only ever mounted in, and any future
+gated model's `HF_TOKEN` would be passed as a runtime environment
+variable the same way. Environment-based configuration reuses the
+existing `pydantic-settings` `Settings`/`ApiSettings` classes unchanged
+(`INFERENCE_OPTIMIZER_*`/`INFERENCE_OPTIMIZER_API_*` prefixes); Compose
+sets `LOG_LEVEL`, `API_CONCURRENCY_LIMIT`, and (new) `EXPERIMENT_API_BASE_URL`
+(the dashboard's experiment-API target, read via `os.environ.get` in
+`dashboard/app.py`, falling back to `http://127.0.0.1:8100` for a bare
+host-run dashboard).
+
+**Health checks and resource limits.** `api`/`experiment-api` each got a
+Docker healthcheck hitting a new `GET /health` endpoint (added to
+`experiment_api/app.py` this session -- `api/app.py` already had one
+since Day 4); `dashboard`'s healthcheck uses Streamlit's own built-in
+`/_stcore/health`. Every service sets `deploy.resources.limits.{cpus,
+memory}`, which Docker Compose v2's CLI applies directly without Swarm.
+
+**Clean shutdown procedure for benchmark workers.** `experiment_api/
+runner.py`'s `ExperimentRunner.stop_workers()` was extended this session:
+previously it only cancelled the asyncio worker tasks, which interrupts a
+task's own `await process.communicate()` but never touches the real child
+OS process underneath it -- an orphaned benchmark subprocess would keep
+running after the container exited. It now terminates (SIGTERM, then
+SIGKILL after `terminate_timeout_seconds`, default 10s) every still-running
+subprocess and marks that experiment `cancelled` in the persistent status
+store *before* cancelling the worker tasks, with `ProcessLookupError`
+guards for the race where a subprocess already exited (e.g. cancelled via
+the API moments earlier). Both Dockerfiles use exec-form `ENTRYPOINT`/`CMD`
+so `docker stop`'s SIGTERM reaches uvicorn's lifespan shutdown directly,
+and the `experiment-api` Compose service sets `stop_grace_period: 30s` to
+give this real time to run. Verified by a new test,
+`TestLifecycleCancel::test_shutdown_terminates_running_subprocess`
+(exits the lifespan context with a job still running, asserts its stored
+status becomes `cancelled` rather than staying `running` forever).
+
+**Testing performed this session (real, not simulated).** Docker
+Desktop's engine was not running at session start; it was started and
+`docker version`/`docker info` confirmed live before building anything.
+`docker build -f docker/api.Dockerfile ...` and `docker build -f
+docker/dashboard.Dockerfile ...` both completed (exit 0). A full `docker
+compose up --build` (api + experiment-api + dashboard) brought all three
+containers to `healthy`; `curl` confirmed `/health` on `api` (showing
+`model_loaded: true` against the real GGUF checkpoint) and
+`experiment-api`, `/_stcore/health` on `dashboard`, a real `POST
+/generate` against the containerized backend returned real generated
+text, and `GET /experiment-configs` on the containerized experiment API
+returned the real nine-entry registry. `docker compose down` completed
+in ~2 seconds with no orphaned processes. The GPU Dockerfile/compose
+override was not built or run here (no CUDA host available) -- stated
+explicitly, not assumed to work. Found and fixed during this testing: the
+original `GRAFANA_ADMIN_PASSWORD:?required` default broke plain `docker
+compose up` even without the `monitoring` profile, because Compose
+interpolates every service's env vars at parse time regardless of
+profile -- switched to a labeled placeholder default instead (see
+docs/deployment.md's troubleshooting section).
+
+**Not built this session**: the GPU path is unverified by construction
+(no CUDA host); no container-to-container TLS or auth (same local/dev
+scope as every other day's API); a crashed (not gracefully stopped)
+`experiment-api` container still leaves a `running` status record with a
+stale PID after restart, since persistent status doesn't re-verify a PID
+across a container restart -- a pre-existing Day 23 limitation, not
+addressed by containerizing it.
+
 ## Not yet built
 
 A real run confirming the

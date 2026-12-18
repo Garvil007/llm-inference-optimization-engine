@@ -1,36 +1,140 @@
-# Day 19: local Prometheus + Grafana monitoring stack.
+# Day 24: full Docker Compose stack -- CPU by default. See
+# docker-compose.gpu.yml for the NVIDIA override and docs/deployment.md for
+# complete setup/troubleshooting instructions.
 #
-# Does NOT run the inference_optimizer service itself: it stays on the host
-# (Docker 27.4.0 is available here, but the pinned llama-cpp-python==0.3.2
-# CPU wheel and this project's GGUF checkpoint are already fragile on
-# Windows -- see CLAUDE.md -- so containerizing the serving process is out
-# of scope for Day 19; see docs/monitoring.md). Prometheus reaches the
-# host-run server via host.docker.internal, which Docker Desktop resolves
-# automatically on Windows/macOS.
+# Services:
+#   api            Day 4's inference API (`serve`), port 8000.
+#   experiment-api Day 23's experiment management API, port 8100. Spawns
+#                  benchmark subcommands as child processes of this one
+#                  container (single-host runner, per Day 23's own scope).
+#   dashboard      Day 22's Streamlit dashboard, port 8501. Talks to
+#                  experiment-api over the Docker network, never imports
+#                  benchmarking code directly.
+#   prometheus/grafana   Day 19's monitoring stack, behind the "monitoring"
+#                  profile -- `docker compose up` alone does not start them
+#                  (brief: "optional monitoring"). Start with:
+#                  `docker compose --profile monitoring up`.
 #
-# Run: python -m inference_optimizer serve   (on the host, separately)
-#      docker compose up
+# Run: docker compose up --build
+#
+# Before the first run, download the GGUF checkpoint to the host path this
+# compose file bind-mounts read-only into both API containers (same file
+# the host-run CLI already uses -- see configs/models/*.yaml's own comment
+# for the exact curl command). No model file and no HF token are ever
+# baked into an image; the download step and any HF_TOKEN a gated model
+# needs both happen at runtime, outside the image build.
 services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - INFERENCE_OPTIMIZER_LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - INFERENCE_OPTIMIZER_API_CONCURRENCY_LIMIT=${API_CONCURRENCY_LIMIT:-4}
+    volumes:
+      - ./.cache/models:/app/.cache/models:ro
+      - ./configs:/app/configs:ro
+      - results_data:/app/results
+      - reports_data:/app/reports
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 4g
+    restart: unless-stopped
+
+  experiment-api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: ["experiment-api", "--host", "0.0.0.0", "--port", "8100"]
+    ports:
+      - "127.0.0.1:8100:8100"
+    environment:
+      - INFERENCE_OPTIMIZER_LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./.cache/models:/app/.cache/models:ro
+      - ./configs:/app/configs:ro
+      - results_data:/app/results
+      - reports_data:/app/reports
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 4g
+    # Gives experiment_api/runner.py's stop_workers() (Day 24's clean
+    # shutdown procedure) time to terminate a benchmark subprocess
+    # gracefully before Compose sends SIGKILL.
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/dashboard.Dockerfile
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      - EXPERIMENT_API_BASE_URL=http://experiment-api:8100
+    volumes:
+      - results_data:/app/results:ro
+      - reports_data:/app/reports:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+    depends_on:
+      - experiment-api
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.55.1
+    profiles: ["monitoring"]
     ports:
       - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     command:
       - --config.file=/etc/prometheus/prometheus.yml
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      - api
 
   grafana:
     image: grafana/grafana:11.3.1
+    profiles: ["monitoring"]
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      # No default on purpose: compose fails fast instead of running with a
-      # guessable admin password. Set it in a untracked .env file (see
-      # .env.example) or `export GRAFANA_ADMIN_PASSWORD=...` before `up`.
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD, e.g. in a local .env file}
+      # Compose interpolates env vars for every service in this file at
+      # parse time, even ones excluded by a profile -- a `:?required`
+      # default here would fail `docker compose up` for api/dashboard too
+      # when the monitoring profile isn't even requested (found by actually
+      # running `docker compose up` this session). Falls back to a labeled
+      # placeholder instead; change it in an untracked .env file (see
+      # .env.example) before actually starting the monitoring profile.
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-changeme-set-GRAFANA_ADMIN_PASSWORD}
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
     volumes:
@@ -38,3 +142,10 @@ services:
       - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/json:ro
     depends_on:
       - prometheus
+
+volumes:
+  # Persistent across `docker compose down` (not `down -v`) -- experiment
+  # results/reports survive a container recreate, per the brief's
+  # "persistent volumes for experiment results" requirement.
+  results_data:
+  reports_data:

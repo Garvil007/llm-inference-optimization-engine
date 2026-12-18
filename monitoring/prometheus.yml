@@ -1,12 +1,10 @@
 # Day 19: scrapes the FastAPI service's /metrics endpoint.
 #
-# The service itself is NOT run inside this compose stack (see
-# docker-compose.yml and docs/monitoring.md for why: the GGUF model file and
-# llama-cpp-python's pinned CPU wheel are already fragile on this host, and
-# containerizing them is out of scope for Day 19). Run `python -m
-# inference_optimizer serve` on the host, then this config reaches it via
-# host.docker.internal -- Docker Desktop's documented host-loopback alias,
-# available on Windows/macOS out of the box.
+# Day 24 now runs the service inside this same compose stack (service name
+# "api", see docker-compose.yml) -- scraped by its Docker-network DNS name,
+# not host.docker.internal. Running `serve` on the host instead (Day 19's
+# original setup) still works: override this file's target to
+# "host.docker.internal:8000" in that case.
 global:
   scrape_interval: 10s
   evaluation_interval: 10s
@@ -15,6 +13,6 @@ scrape_configs:
   - job_name: inference_optimizer
     metrics_path: /metrics
     static_configs:
-      - targets: ["host.docker.internal:8000"]
+      - targets: ["api:8000"]
         labels:
           service: inference-optimizer

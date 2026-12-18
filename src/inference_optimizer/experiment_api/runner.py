@@ -92,10 +92,12 @@ class ExperimentRunner:
         repo_root: Path = Path("."),
         max_concurrent_jobs: int = 1,
         max_queue_size: int = 10,
+        terminate_timeout_seconds: float = 10.0,
     ) -> None:
         self.store = store
         self.repo_root = repo_root
         self.max_concurrent_jobs = max_concurrent_jobs
+        self.terminate_timeout_seconds = terminate_timeout_seconds
         self._queue: asyncio.Queue[str] = asyncio.Queue(maxsize=max_queue_size)
         self._gpu_lock = asyncio.Lock()
         self._processes: dict[str, asyncio.subprocess.Process] = {}
@@ -108,6 +110,41 @@ class ExperimentRunner:
         ]
 
     async def stop_workers(self) -> None:
+        """Day 24: the container's clean-shutdown procedure for benchmark
+        workers. Cancelling a worker task alone is not enough -- cancellation
+        only interrupts the task's own `await process.communicate()`, it
+        never touches the real child OS process, which would otherwise be
+        orphaned (left running after this process exits) when `docker stop`
+        sends SIGTERM. Every still-running subprocess is terminated (and,
+        if it doesn't exit within `terminate_timeout_seconds`, killed) and
+        its experiment marked "cancelled" in the persistent store *before*
+        the worker tasks are cancelled, so no child process outlives this
+        process's shutdown."""
+        in_flight = list(self._processes.items())
+        for _experiment_id, process in in_flight:
+            with contextlib.suppress(ProcessLookupError):
+                process.terminate()
+        for experiment_id, process in in_flight:
+            try:
+                await asyncio.wait_for(process.wait(), timeout=self.terminate_timeout_seconds)
+            except TimeoutError:
+                with contextlib.suppress(ProcessLookupError):
+                    process.kill()
+                await process.wait()
+            except ProcessLookupError:
+                pass  # already exited (e.g. cancelled via the API moments earlier)
+            record = self.store.load(experiment_id)
+            if record is not None and record.status == "running":
+                self.store.save(
+                    record.model_copy(
+                        update={
+                            "status": "cancelled",
+                            "finished_at": _now(),
+                            "error": "cancelled: experiment API shutting down",
+                        }
+                    )
+                )
+
         for task in self._workers:
             task.cancel()
         for task in self._workers:
@@ -233,7 +270,9 @@ class ExperimentRunner:
         if process is not None:
             process.terminate()
             try:
-                await asyncio.wait_for(process.wait(), timeout=10)
+                await asyncio.wait_for(
+                    process.wait(), timeout=self.terminate_timeout_seconds
+                )
             except TimeoutError:
                 process.kill()
                 await process.wait()

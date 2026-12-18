@@ -30,7 +30,7 @@ that matter for every session.
   decisions, report exact test outcomes, list unresolved issues, update
   PROGRESS.md and ARCHITECTURE.md, suggest a commit message.
 
-## Current architecture (Day 23)
+## Current architecture (Day 24)
 
 `src/inference_optimizer/{hardware,config,logging,backends,api,benchmark,workload,baseline,report,profiler,quantization,loadtest,batching,context_length,diagnostics,optimizer,simulator,cli}`
 — see ARCHITECTURE.md for the full module map and rationale. Active model:
@@ -422,3 +422,31 @@ security/registry/GPU-exclusivity tests against mocked subprocess
 commands, plus 2 real-uvicorn-server dashboard-client tests); full suite
 `pytest tests/unit tests/integration -q` -> 459 passed, same 3
 pre-existing unrelated failures, 2 skipped. See docs/experiment_api.md.
+Day 24 containerizes the engine: `docker/api.Dockerfile` (CPU control
+plane, shared by both `serve` and `experiment-api` -- same image, two
+compose services, different CMD), `docker/api.gpu.Dockerfile` (NVIDIA
+CUDA variant, explicitly marked UNTESTED -- no CUDA host exists in this
+environment, same documented gap as vLLM since Day 3/9; this image only
+gives llama.cpp's existing backend GPU offload, never makes vLLM usable),
+`docker/dashboard.Dockerfile` (Day 22's dashboard). `docker-compose.yml`
+now runs `api`/`experiment-api`/`dashboard` by default plus
+`prometheus`/`grafana` behind an opt-in `monitoring` profile;
+`docker-compose.gpu.yml` is an override adding the NVIDIA device
+reservation (also untested here). Named volumes (`results_data`/
+`reports_data`) persist experiment output across container recreation;
+the GGUF model cache and `configs/` are host bind-mounts, never baked
+into an image, and no HF token or secret is ever baked in either --
+passed at runtime only. `experiment_api/runner.py`'s `stop_workers()` was
+extended this session to actually terminate (SIGTERM then SIGKILL after a
+timeout) any still-running benchmark subprocess and mark it cancelled
+*before* cancelling its wrapping asyncio task -- the real "clean shutdown
+procedure for benchmark workers" the brief asked for, verified by a new
+test (`test_shutdown_terminates_running_subprocess`). A new `/health`
+endpoint was added to `experiment_api`'s app for its Docker healthcheck.
+Docker Desktop's engine, not running at session start, was started and
+confirmed live; the CPU `api` and `dashboard` images were actually built
+and the full `docker compose up` stack was started and health-checked --
+see docs/deployment.md for the exact commands and results, and
+PROGRESS.md's Day 24 entry for anything that could not be verified. Full
+suite `pytest tests/unit tests/integration -q` -> 460 passed, same 3
+pre-existing unrelated failures, 2 skipped.
