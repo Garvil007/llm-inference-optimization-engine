@@ -2448,3 +2448,54 @@ Do not perform the full expensive benchmark suite automatically unless resources
   JSON file per run under `results/experiment_suite/<run_id>/`.
 - The 3 pre-existing `test_hardware_detector.py` GPU-detection failures
   remain unrelated to this day's scope and were left as found.
+
+## Day 26: final baseline-vs-optimized benchmark report
+
+No new source module -- the brief asked to run and analyze final
+comparison experiments, not build new measurement code. Re-running Day
+21/`WEEK3_REPORT.md`'s batching comparison was skipped on purpose: that
+campaign already found the optimizer's recommended batching config is
+byte-identical to llama.cpp's own compiled default, so a repeat would
+reproduce the same null result, not a new finding. Instead, "baseline"
+vs. "optimized" is framed as Q8_0 (higher-fidelity reference) vs. Q4_K_M
+(this project's actually-deployed quantized config) -- the one axis Day
+9 already showed moves real numbers on this CPU-only hardware. **A real
+fresh run** (`python -m inference_optimizer quantization-benchmark
+--config configs/quantization_matrix.yaml`, 3 repeats, 2 warmups, 6
+sampled prompts/repeat, identical workload sample both sides, 0 failures
+across all 36 requests) measured Q4_K_M vs. Q8_0: TTFT p50 39.2% lower,
+TPOT p50 13.8% lower, latency p95 34.1% lower, throughput p50 25.9%
+higher, peak process RSS 26.1% lower; peak GPU memory identical (482.80
+MB both -- this backend never touches the GPU, so that reading is the
+idle device-wide value, not a per-config measurement, per the Day
+6/8 GPU-memory-is-whole-device caveat). Applying this project's own Day
+20 noise-aware confirmation rule (threshold **and** 2x the baseline's own
+repeat-to-repeat CV) to these 3-repeat numbers, only the p95 latency
+improvement clears both bars and counts as **confirmed**; TTFT, TPOT,
+and throughput all moved favorably but are **not** statistically
+distinguishable from this machine's repeat-to-repeat noise at n=3 --
+reported as inconclusive rather than rounded up. Output quality reused
+Day 16/17's existing Q8_0-vs-Q4_K_M evaluation unchanged (deterministic,
+temperature=0, so re-running would reproduce it exactly): every one of
+the 5 task types came back `inconclusive`, not "no regression," because
+n=4 examples/task is below this project's own reliability floor of 5 --
+no task showed a confirmed degradation either. Wrote
+`FINAL_BENCHMARK_REPORT.md` at the repo root with the full comparison
+table, the correct-direction speedup/latency/memory formulas, the
+CV/confirmation table, the quality table, links to the freshly
+regenerated charts (`reports/quantization/comparison_*.png`,
+regenerated this session, not reused from the Day 9 run), and an
+explicit limitations section (3 repeats insufficient to confirm every
+metric, GPU memory not a real signal on this backend, quality n=4/task
+below the reliability floor, no vLLM/cross-backend data on this
+Windows/no-CUDA-host machine, no cherry-picking -- all 3 repeats per
+config included in every mean/CV).
+
+**Unresolved/deferred:**
+- Confirming TTFT/TPOT/throughput beyond noise would need more than 3
+  repeats per config -- not run this session, stated as a limitation
+  rather than silently left out.
+- Peak process RSS has no per-repeat breakdown in this project's
+  profiler output (one peak per run, not per repeat), so its 26.1%
+  reduction has no CV to judge against noise; reported as a single
+  measured reading, not a confirmed one.

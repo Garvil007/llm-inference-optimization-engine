@@ -1,6 +1,6 @@
 # Day 9: Quantization Benchmarking Findings
 
-Run started at: 2026-12-02T05:44:27.327161+00:00
+Run started at: 2026-12-18T03:06:20.374744+00:00
 
 ## Comparison table
 
@@ -8,8 +8,8 @@ Every row below is a real measured result from a completed run on this machine (
 
 | Experiment | Precision | Backend | Format | Model | Peak process RSS (MB) | Peak GPU mem (MB) | TTFT p50 (ms) | TPOT p50 (ms) | Latency p95 (ms) | Throughput p50 (tok/s) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| llama_cpp_q4_k_m | Q4_K_M | llama-cpp | gguf | qwen2.5-0.5b-instruct | 122.37 | 364.92 | 616.00 | 31.81 | 6311.46 | 17.63 |
-| llama_cpp_q8_0 | Q8_0 | llama-cpp | gguf | qwen2.5-0.5b-instruct | 187.72 | 364.92 | 676.75 | 33.63 | 8093.97 | 15.00 |
+| llama_cpp_q4_k_m | Q4_K_M | llama-cpp | gguf | qwen2.5-0.5b-instruct | 156.79 | 482.80 | 890.29 | 29.69 | 6300.60 | 15.83 |
+| llama_cpp_q8_0 | Q8_0 | llama-cpp | gguf | qwen2.5-0.5b-instruct | 212.22 | 482.80 | 1465.26 | 34.46 | 9564.03 | 12.57 |
 
 ## Backend confound
 
