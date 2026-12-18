@@ -2499,3 +2499,55 @@ config included in every mean/CV).
   profiler output (one peak per run, not per repeat), so its 26.1%
   reduction has no CV to judge against noise; reported as a single
   measured reading, not a confirmed one.
+
+## Day 27: public GitHub release prep
+
+No new source module -- this day is docs/release hygiene only. Checked the
+repo for accidentally committed secrets/large artifacts first: `.gitignore`
+already excludes `*.gguf`/`*.safetensors`/`*.bin`/`*.pt`/`results/*`/`.env`;
+`git ls-files` shows nothing over ~516 KB tracked (the largest tracked files
+are a few report JSON/PNGs, all well under 1 MB); a grep for API-key/secret/
+password patterns across tracked non-Markdown files and for tracked `.env`-
+style files found nothing except the existing `.env.example` placeholder
+(`GRAFANA_ADMIN_PASSWORD=change-me`) -- confirmed clean, not assumed.
+Asked the user to confirm the license before adding one (per the brief's
+"after confirming licensing choices") -- MIT confirmed, matching the
+README's pre-existing placeholder. Added `LICENSE` (MIT, with a note that
+Qwen2.5 model weights are Apache-2.0 and not redistributed here) and
+`CONTRIBUTING.md` (setup, required checks before a PR, the project's own
+no-fabricated-numbers rule applied to contributions, and a note on the
+hardware-gated vLLM/GPU paths being real contribution opportunities, not
+dead code). Rewrote `README.md` from its stale Day-10 snapshot to a full
+release-ready document: a first-screen value proposition built around the
+project's actual measurement-rigor finding (not a generic pitch), a Mermaid
+architecture diagram, a feature table linking every `docs/*.md`, hardware/
+software requirements, separate CPU and GPU quick-starts (GPU quick-start
+explicitly states the exact GPU-offload path has not been run end-to-end
+and measured on this session's machine, and that vLLM has never run here
+at all -- no claim beyond what's verified), baseline/quantization/
+concurrency reproduction commands, a dashboard section stating plainly that
+**no screenshots exist in this repo** (none were captured) with the exact
+command to generate your own rather than fabricating a description of one,
+a performance table pulling only Day 26's real measured numbers (with the
+same statistically-confirmed-vs-inconclusive distinction preserved, not
+smoothed over for marketing), an explicit limitations/tradeoffs/
+reproducibility section, a test-strategy/CI section citing the real Day 25
+`470 passed, 3 pre-existing failures, 2 skipped` suite result and explaining
+why `gpu-benchmark.yml` queues harmlessly with no runner attached, and no
+claim anywhere that this system is production-deployed (containerization
+is described as "built and health-checked locally," never as a deployment).
+Wrote `docs/technical_article.md`, a day-by-day engineering rationale
+article citing the real incidents this project surfaced (the Day 10
+concurrency bug, the Day 11 streaming-header measurement gap, the Day 16/17
+small-sample quality-inconclusiveness finding, Day 26's own noise-gated
+self-assessment) rather than a generic architecture overview.
+
+**Unresolved/deferred:**
+- No dashboard screenshots were captured or added -- stated as missing
+  rather than faked; capturing and committing real ones under
+  `docs/images/` is a reasonable follow-up once someone runs the dashboard.
+- The GPU quick-start's `n_gpu_layers` offload path and vLLM were not
+  actually executed this session (no change from prior days' hardware
+  gap) -- the README says so explicitly rather than implying otherwise.
+- LICENSE/CONTRIBUTING are new this session and have not yet been reviewed
+  by anyone but the one licensing question asked of the user (MIT).
